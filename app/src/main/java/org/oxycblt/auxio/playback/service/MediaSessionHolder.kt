@@ -52,6 +52,7 @@ import org.oxycblt.auxio.playback.state.QueueChange
 import org.oxycblt.auxio.playback.state.RepeatMode
 import org.oxycblt.auxio.util.newBroadcastPendingIntent
 import org.oxycblt.auxio.util.newMainPendingIntent
+import org.oxycblt.auxio.whale.lockscreen.LockscreenBreach
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -98,6 +99,15 @@ private constructor(
     val notification: ForegroundServiceNotification
         field = PlaybackNotification(context, mediaSession.sessionToken)
 
+    // WhaleSong: a breaching whale in place of the cover on the lock screen. All metadata goes
+    // through it, so it can swap the picture while the lock screen shows and put the cover back.
+    private val lockscreenBreach =
+        LockscreenBreach(context) { metadata ->
+            mediaSession.setMetadata(metadata)
+            notification.updateMetadata(metadata)
+            foregroundListener.updateForeground(ForegroundListener.Change.MEDIA_SESSION)
+        }
+
     fun attach() {
         playbackManager.addListener(this)
         imageSettings.registerListener(this)
@@ -106,6 +116,7 @@ private constructor(
             setQueueTitle(context.getString(R.string.lbl_queue))
             setCallback(mediaSessionInterface)
         }
+        lockscreenBreach.attach()
     }
 
     fun tryMediaButtonIntent(intent: Intent): Boolean =
@@ -116,6 +127,7 @@ private constructor(
      * the [PlaybackNotification].
      */
     fun release() {
+        lockscreenBreach.release()
         bitmapProvider.release()
         playbackManager.removeListener(this)
         imageSettings.unregisterListener(this)
@@ -172,6 +184,7 @@ private constructor(
     override fun onProgressionChanged(progression: Progression) {
         invalidateSessionState()
         notification.updatePlaying(playbackManager.progression.isPlaying)
+        lockscreenBreach.setPlaying(playbackManager.progression.isPlaying)
         if (!bitmapProvider.isBusy) {
             foregroundListener.updateForeground(ForegroundListener.Change.MEDIA_SESSION)
         }
@@ -214,6 +227,7 @@ private constructor(
         if (song == null) {
             // Nothing playing, reset the MediaSession and close the notification.
             L.d("Nothing playing, resetting media session")
+            lockscreenBreach.setMetadata(null)
             mediaSession.setMetadata(emptyMetadata)
             return
         }
@@ -294,10 +308,9 @@ private constructor(
                         builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, bitmap)
                         builder.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bitmap)
                     }
-                    val metadata = builder.build()
-                    mediaSession.setMetadata(metadata)
-                    notification.updateMetadata(metadata)
-                    foregroundListener.updateForeground(ForegroundListener.Change.MEDIA_SESSION)
+                    // WhaleSong: through the lock screen breach, which applies it (with a
+                    // whale in place of the cover while the lock screen shows).
+                    lockscreenBreach.setMetadata(builder.build())
                 }
             },
         )

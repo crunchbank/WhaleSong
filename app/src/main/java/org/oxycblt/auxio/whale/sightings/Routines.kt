@@ -635,11 +635,11 @@ internal class BreachRoutine : Routine() {
     private val g = 48f
     private val depth = 34f
     private val v0 = sqrt(2f * g * (depth + 13f * 1.65f))
-    private val start = 1.6f
+    internal val start = 1.6f
     private val atTop = start + v0 / g
-    private val cross = start + (v0 - sqrt(v0 * v0 - 2f * g * depth)) / g
-    private val land = start + (v0 + sqrt(v0 * v0 - 2f * g * depth)) / g
-    private val vx = 32f
+    internal val cross = start + (v0 - sqrt(v0 * v0 - 2f * g * depth)) / g
+    internal val land = start + (v0 + sqrt(v0 * v0 - 2f * g * depth)) / g
+    internal val vx = 32f
     private val x0 = 44f - vx * (cross - start)
     override val duration = land + 5.5f
 

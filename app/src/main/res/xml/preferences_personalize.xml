@@ -24,6 +24,12 @@
             app:summary="@string/ws_set_whale_sightings_desc"
             app:title="@string/ws_set_whale_sightings" />
 
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/ws_set_key_lockscreen_breach"
+            app:summary="@string/ws_set_lockscreen_breach_desc"
+            app:title="@string/ws_set_lockscreen_breach" />
+
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/set_behavior">
