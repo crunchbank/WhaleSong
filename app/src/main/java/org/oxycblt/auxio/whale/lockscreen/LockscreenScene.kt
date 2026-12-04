@@ -27,15 +27,13 @@ import android.graphics.Path
 import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import org.oxycblt.auxio.whale.sightings.Bottlenose
 import org.oxycblt.auxio.whale.sightings.BreachRoutine
 import org.oxycblt.auxio.whale.sightings.DEG
-import org.oxycblt.auxio.whale.sightings.Humpback
 import org.oxycblt.auxio.whale.sightings.Ink
 import org.oxycblt.auxio.whale.sightings.Stage
 import org.oxycblt.auxio.whale.sightings.lerp
@@ -44,9 +42,9 @@ import org.oxycblt.auxio.whale.sightings.smoother
 /**
  * The lock screen pictures: humpbacks mid-breach and dolphins mid-leap, at sea under a sky for the
  * time of day, one still per song. The humpbacks are the Now Playing breach frozen at chosen
- * moments; the dolphins are drawn here. Designed in art/lockscreen-whales-mockup.html, whose
- * dolphin numbers are kept as they are: the dolphin scenes are drawn in the mockup's units and
- * scaled up to these about the waterline.
+ * moments; the dolphins are the leaping-dolphin sighting's [Bottlenose]. Designed in
+ * art/lockscreen-whales-mockup.html, whose dolphin numbers are kept as they are: the dolphin scenes
+ * are drawn in the mockup's units and scaled up to these about the waterline.
  *
  * Not thread-safe: one renderer per drawing thread.
  */
@@ -220,32 +218,6 @@ internal class LockscreenScene : Stage {
 
     // --- Dolphins --------------------------------------------------------------------------------
 
-    private val bentPaths = HashMap<Long, Path>()
-
-    /**
-     * Dolphin shape [which] bent smoothly along its path: every point behind [D_BEND] turned about
-     * it, by an angle that grows towards the flukes. Cached by the bend, to the nearest degree.
-     */
-    private fun bent(which: Int, bend: Float): Path {
-        val deg = bend.roundToInt()
-        return bentPaths.getOrPut(which.toLong() * 1000 + deg) {
-            val a = deg / DEG
-            Humpback.svgPath(if (which == 0) DOLPHIN_D else BELLY_D) { p ->
-                val x = p[0]
-                val y = p[1]
-                if (x < D_BEND) {
-                    val th = a * min(1f, (D_BEND - x) / 20f)
-                    val dx = x - D_BEND
-                    p[0] = D_BEND + dx * cos(th) - y * sin(th)
-                    p[1] = dx * sin(th) + y * cos(th)
-                }
-            }
-        }
-    }
-
-    private val flipper by lazy { Humpback.svgPath(FLIPPER_D) }
-    private val mouth by lazy { Humpback.svgPath(MOUTH_D) }
-
     private fun dolphins(
         c: Canvas,
         p: Pod,
@@ -279,21 +251,22 @@ internal class LockscreenScene : Stage {
         val bend = -14f * sin(PI.toFloat() * d.s)
         val body = Ink.mix(ink.track, ink.far, if (d.far) 0.6f else 0.3f)
         val belly = Ink.mix(ink.flip, ink.far, if (d.far) 0.5f else 0.2f)
-        val shape = bent(0, bend)
         c.save()
         c.translate(x, y)
         c.rotate(angle)
         c.scale(d.k, d.k)
+        // The bottlenose of the leaping sighting, in this picture's colours.
+        val shape = Bottlenose.body(bend)
         c.drawPath(shape, ink.stroke(paint, ink.bg, 1.4f / d.k))
         c.drawPath(shape, ink.fill(paint, body))
         c.save()
         c.clipPath(shape)
-        c.drawPath(bent(1, bend), ink.fill(paint, belly))
+        c.drawPath(Bottlenose.belly(bend), ink.fill(paint, belly))
         c.restore()
-        c.drawPath(flipper, ink.fill(paint, body))
-        c.drawPath(flipper, ink.stroke(paint, ink.bg, 0.35f))
-        c.drawPath(mouth, ink.stroke(paint, ink.line, 0.4f, 0.6f))
-        c.drawCircle(13.7f, -0.5f, 0.42f, ink.fill(paint, ink.line))
+        c.drawPath(Bottlenose.flipper, ink.fill(paint, body))
+        c.drawPath(Bottlenose.flipper, ink.stroke(paint, ink.bg, 0.35f))
+        c.drawPath(Bottlenose.mouth, ink.stroke(paint, ink.line, 0.4f, 0.6f))
+        c.drawCircle(Bottlenose.EYE_X, Bottlenose.EYE_Y, 0.42f, ink.fill(paint, ink.line))
         c.restore()
     }
 
@@ -488,27 +461,6 @@ internal class LockscreenScene : Stage {
         private const val G_DROP = 55f
         private const val MOON = 0xFFF2EAD2.toInt()
         private const val SUN = 0xFFF7B38F.toInt()
-
-        /**
-         * A bottlenose, side-on, facing +x, about 45 units beak to fluke: short beak, rounded
-         * melon, hooked dorsal fin, slim tail stock and swept flukes, the far lobe shorter.
-         */
-        private const val DOLPHIN_D =
-            "M21.5,0.5 C20.8,-0.1 19,-0.25 17.4,-0.3 C16.2,-0.35 15.6,-1.1 14.8,-2 " +
-                "C13.4,-3.4 9.5,-4.1 4,-4.1 C1.8,-4.6 -0.6,-6.8 -4.2,-8.6 Q-5.2,-9 -4.7,-8.2 " +
-                "C-3.6,-6.6 -3.6,-5 -5.6,-3.7 C-10,-2.9 -14.5,-1.5 -18,-0.7 " +
-                "C-19.6,-1.1 -21.8,-2.6 -24.6,-3.3 Q-23.4,-1.4 -22,-0.05 Q-23.3,1.5 -24.1,2.9 " +
-                "C-21.6,2.2 -19.6,1.1 -18,0.7 C-14,1.5 -9,2.9 -3,3.7 C2,4.3 8,4.1 12,2.9 " +
-                "C14.4,2.2 15.8,1.4 17.2,1.1 C18.9,0.9 20.8,1 21.5,0.5 Z"
-        /** The pale underside, clipped to the body. */
-        private const val BELLY_D =
-            "M22,0.85 C19,1 16.5,1.3 14,1.4 C8,1.9 2,1.6 -4,2.2 C-9,2.6 -13,1.6 -17,0.75 " +
-                "L-26,6 L-26,12 L22,12 Z"
-        private const val MOUTH_D = "M21.1,0.8 Q18.4,1 16,0.55"
-        private const val FLIPPER_D =
-            "M11,2.6 C9.8,3.8 8.6,5.4 7.2,6.4 Q6.7,6.7 6.9,6.1 C7.6,4.9 8.3,3.7 8.9,2.9 Z"
-        /** The dolphin bends behind here, more and more towards its tail. */
-        private const val D_BEND = -4f
 
         // Every subject sits left of the middle: the Pixel's player puts an opaque pause button at
         // about 71% to 86% across, and its title (which the picture shows through) on the left.

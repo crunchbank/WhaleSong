@@ -230,9 +230,10 @@ class WhaleSightings(
     }
 
     /**
-     * Surfacing and the deep dive are the common sightings, a mother and calf less so, a breach
-     * rare (about one in nine), and never the first of a session. WhaleSong: in the second half of
-     * a song a breach is three times as likely (about one in four).
+     * Surfacing and the deep dive are the common sightings, a mother and calf and a pod of leaping
+     * dolphins less so, a breach rare (about one in eleven), and never the first of a session.
+     * WhaleSong: in the second half of a song a breach is three times as likely (about one in
+     * five).
      */
     private fun pickRoutine(secondHalf: Boolean): Routine {
         val forced = debugProp("debug.whalesong.routine")?.toIntOrNull()
@@ -242,13 +243,15 @@ class WhaleSightings(
                 0 -> 0
                 1 -> 3
                 2 -> 6
-                3 -> 8
-                else -> Random.nextInt(if (sightings > 1) 8 + breaches else 8)
+                3 -> 10
+                4 -> 8
+                else -> Random.nextInt(if (sightings > 1) 10 + breaches else 10)
             }
         return when {
             roll < 3 -> SurfaceRoutine()
             roll < 6 -> FlukeRoutine()
             roll < 8 -> CruiseRoutine()
+            roll < 10 -> LeapRoutine()
             else -> BreachRoutine()
         }
     }
@@ -329,7 +332,7 @@ class WhaleSightings(
 
     /**
      * Debug builds only: system properties for trying the routines out. `debug.whalesong.routine`
-     * (0 surface, 1 fluke, 2 cruise, 3 breach) picks every sighting's routine and
+     * (0 surface, 1 fluke, 2 cruise, 3 breach, 4 dolphins) picks every sighting's routine and
      * `debug.whalesong.gap` sets the seconds between sightings and `debug.whalesong.mirror` (1 or
      * 0) forces every sighting to run mirrored or not, e.g.
      * `adb shell setprop debug.whalesong.routine 3`.

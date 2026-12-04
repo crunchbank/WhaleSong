@@ -1,0 +1,557 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 crunchbank (WhaleSong). Licensed under the GNU General Public License,
+  version 3 or (at your option) any later version.
+
+  Mockup: a new sighting, a small pod of bottlenose dolphins leaping along the Now Playing progress
+  line: quick, low leaps one after another, each one breaking the surface with a little splash and
+  sending out ripples. Drawn at the app's sizes, with the sea rolling in and
+  ebbing away as every sighting now does (art/sighting-tide-mockup.html). The water and its
+  ripples are the model from art/whale-surface-mockup.html.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dolphin sighting</title>
+<style>
+  :root { --bg: #f4f5f8; --fg: #1b1c20; --mute: #5d606a; --card: #fff; --line: #dfe1e8; --accent: #2f5ea8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0c0d10; --fg: #e4e5ea; --mute: #9a9ca6; --card: #17181c; --line: #2a2c33; --accent: #a8c7fa; } }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, system-ui, sans-serif; margin: 0; padding: 20px 16px; }
+  main { max-width: 860px; margin: auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 0 0 6px; }
+  p { color: var(--mute); margin: 4px 0 12px; }
+  .card { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+  canvas { display: block; width: 100%; border-radius: 8px; }
+  #small { width: 200px; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 0; }
+  button, select { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  input[type=range] { flex: 1; min-width: 120px; }
+  .t { font-variant-numeric: tabular-nums; min-width: 120px; font-size: 14px; color: var(--mute); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 6px 20px; margin-top: 6px; }
+  .grid label { display: flex; flex-direction: column; font-size: 13px; color: var(--mute); }
+  .grid label span { display: flex; justify-content: space-between; } .grid b { color: var(--fg); font-weight: 600; }
+  ol { color: var(--mute); padding-left: 20px; margin: 6px 0; }
+</style>
+</head>
+<body><main>
+<h1>Leaping dolphins</h1>
+<p>A new sighting: a small pod of bottlenose dolphins travelling fast along the line, leaping one
+after another, each leap breaking the surface with a little splash and sending out ripples. They are
+bottlenose: a short, stubby beak, a rounded forehead, a tall hooked fin and broad flippers, dark
+above and pale below. A bottlenose is about a quarter of a humpback's length, so these are drawn at about
+that size next to the whales.</p>
+
+<div class="card">
+  <canvas id="big"></canvas>
+  <div class="bar">
+    <button id="play">Pause</button><button id="restart">Restart</button>
+    <select id="rate"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+    <select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select>
+    <input id="scrub" type="range" min="0" max="14" step="0.01" value="0"><span class="t" id="time"></span>
+  </div>
+  <h2 style="margin-top:14px">Roughly phone size</h2>
+  <canvas id="small"></canvas>
+  <h2 style="margin-top:14px">One dolphin, close up</h2>
+  <canvas id="close"></canvas>
+</div>
+
+<div class="card">
+  <h2>Tune it</h2>
+  <p>Drag the sliders and tell me what you'd change; I'll put the values into the app.</p>
+  <div class="grid" id="knobs"></div>
+  <div class="bar"><button id="reset">Reset all</button></div>
+</div>
+
+<div class="card">
+  <h2>The beats</h2>
+  <ol>
+    <li><b>0.8 s</b>: the sea rolls in from the left, as every sighting now starts.</li>
+    <li><b>2 s</b>: the first dolphin breaks the surface near the left end and arcs over; the others follow, each on its own rhythm, the smallest (a calf) tucked in behind.</li>
+    <li>Every leap throws up a little splash as it leaves the water and another as it goes back in, and both send ripples along the line.</li>
+    <li>They swim on under water between leaps, and go under for good before the thumb end.</li>
+    <li><b>About 10 s</b>: as the last ripples settle, the water ebbs away.</li>
+  </ol>
+</div>
+</main>
+<script>
+"use strict";
+const BODY = new Path2D("M25.2,0.5 Q25.2,-0.9 23.6,-1.4 Q22.9,-1.6 22.2,-1.8 Q21.23,-1.62 20.45,-2.23 Q19.48,-2.05 18.7,-2.65 Q17.73,-2.47 16.95,-3.08 Q15.98,-2.9 15.2,-3.5 Q13.6,-4.7 11.6,-4.6 C6,-5.6 -1,-6.4 -6,-6.3 Q-8.6,-6.3 -10,-7.0 Q-11.2,-8.4 -12.4,-8.3 Q-12.7,-7.4 -13.8,-6.4 Q-14.38,-5.88 -15.14,-5.76 Q-15.72,-5.24 -16.48,-5.12 Q-17.06,-4.6 -17.82,-4.48 Q-18.4,-3.96 -19.16,-3.84 Q-19.74,-3.32 -20.5,-3.2 C-22.2,-2.4 -23.6,-1.5 -25,-1.0 C-28.5,-1.3 -32,-0.9 -35.2,0.9 Q-31.5,1.3 -25,0.9 C-18,2.0 -12,3.6 -6,5.0 C0,6.7 6.5,7.0 10.5,6.0 C15,4.9 20.5,3.2 23.6,2.2 Q25.6,1.6 25.2,0.5 Z");
+const FLIPPER = new Path2D("M13.6,2.6 C11,5.6 6.5,9.2 0.8,11.6 Q-0.42,11.58 -1.33,12.4 Q-2.56,12.38 -3.47,13.2 Q-4.69,13.18 -5.6,14 Q-6.6,14.3 -5.6,13.0 C-2,10.2 2.5,7.6 8.2,4.2 Z");
+const MOUTH = new Path2D("M25.1,0.9 Q19,1.4 12.8,2.6");
+const PLEATS = new Path2D("M22.4,2.2 Q11,6.4 -4,5.0 M20.6,3.0 Q10,6.8 -1.5,5.7 M18.6,3.8 Q9,7.1 1.5,6.3");
+const BLOWHOLE = {x: 10.4, y: -4.9};
+const TAIL_PIVOT = -35;   // body units: the fluke tip
+const HEAD_PIVOT = 20;    // body units: the head
+const TRIM = -3.0;        // degrees nose-up about the head: keeps the tail under while it rests
+
+const THEMES = {
+  dark:  {bg:"#111318", track:"#a8c7fa", inactive:"#44474e", flip:"#e3ecff", line:"#0b2a57", spray:"#dbe7ff", text:"#c4c6d0"},
+  light: {bg:"#f8f9ff", track:"#2f5ea8", inactive:"#d7dbe6", flip:"#cfe0ff", line:"#f8f9ff", spray:"#5c86c9", text:"#43474e"},
+};
+
+// The bar, in dp: as the app draws it.
+const W = 200, H = 50, CY = 30, LEFT = 8, THUMB = 150, GAP = 6;
+const SEA_END = THUMB - 2 - GAP;
+const X0 = 54;          // where the whale is at the start of the loop, still under water
+const LOOP = 13;
+
+const DEFAULTS = {
+  ripple: 1.0,   // strength of the ripples
+  reach: 1.0,    // how far they carry before dying away
+  speed: 0.75,   // how fast the ripples travel
+  bulge: 0.5,    // the mound of water the whale pushes up
+  height: 1.65,  // how much of the whale shows above water
+  size: 1.5,     // whale scale
+  blow: 1.0,     // spout height
+  swim: 1.0,     // how fast it swims forward (1 = 3.2 dp/s)
+};
+const KNOBS = [
+  ["ripple", "Ripple strength", 0, 2.5, 0.05],
+  ["speed",  "Ripple speed",    0.3, 2.5, 0.05],
+  ["reach",  "Ripple reach",    0.3, 3, 0.05],
+  ["bulge",  "Bulge over the whale", 0, 2.5, 0.05],
+  ["height", "Whale out of the water", 0.4, 1.8, 0.05],
+  ["size",   "Whale size",      0.8, 1.8, 0.05],
+  ["blow",   "Blow height",     0.4, 2, 0.05],
+  ["swim",   "Swim speed",      0, 2.5, 0.05],
+];
+const P = Object.assign({}, DEFAULTS);
+
+const smoother = v => { const c = Math.min(1, Math.max(0, v)); return c * c * c * (c * (c * 6 - 15) + 10); };
+const ease = v => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c); };
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// --- The water -------------------------------------------------------------------------------
+// Each disturbance is an initial hump of water released at a time and place. Its free evolution is
+// the Cauchy-Poisson problem: a sum of waves, each travelling at its own speed (deep water,
+// omega = sqrt(g k)), so the hump spreads into a train with long waves out in front.
+const KS = []; { const n = 70, k0 = 0.03, k1 = 2.0; for (let i = 0; i < n; i++) KS.push(k0 + (k1 - k0) * i / (n - 1)); }
+const DK = KS[1] - KS[0];
+function hump(sigma) {   // spectral weights for a gaussian hump of width sigma, normalised to 1 at its peak
+  const w = KS.map(k => Math.exp(-(k * sigma) * (k * sigma) / 4));
+  const s = w.reduce((a, b) => a + b, 0);
+  return w.map(v => v / s);
+}
+// [time, x offset from the whale's middle in body units, amplitude dp, width dp]. Each one is
+// released where the whale is at that moment, so the ripples come from it as it swims.
+const EVENT_DEFS = [
+  [0.7, 6, 2.2, 6],      // the water stirs
+  [1.45, 16, 5.0, 5],    // head breaks the surface
+  [2.2, 10, 1.0, 3],     // the blow
+  [3.6, 2, 1.0, 5], [5.2, 2, 1.0, 5],   // bobbing at rest
+  [7.0, 0, 1.8, 8],      // sinks back: a long, gentle swell
+].map(([t, dx, a, s]) => ({t, dx, a, w: hump(s)}));
+let EVENTS = [];
+function placeEvents() { EVENTS = EVENT_DEFS.map(e => ({...e, x: swimX(e.t) + e.dx * P.size})); }
+
+function ripples(x, t) {
+  const g = 220 * P.speed * P.speed;
+  const nu = 0.5 / P.reach;
+  let h = 0;
+  for (const e of EVENTS) {
+    const age = t - e.t;
+    if (age <= 0) continue;
+    const r = Math.abs(x - e.x);
+    let s = 0;
+    for (let i = 0; i < KS.length; i++) {
+      const k = KS[i];
+      s += e.w[i] * Math.cos(k * r) * Math.cos(Math.sqrt(g * k) * age) * Math.exp(-nu * k * k * age - 0.12 * age / P.reach);
+    }
+    // The hump of water is pushed up over a quarter second, not conjured in one frame.
+    h += e.a * s * smoother(age / 0.25);
+  }
+  return h * P.ripple;
+}
+
+// --- The whale's routine as functions of time, so the scrubber can go anywhere -------------------
+// Everything is smooth to the second derivative (smootherstep), so nothing starts or stops with a
+// jolt. It swims forward at one steady speed the whole time, and its pitch follows its own path:
+// nose up while it climbs to the surface, level while it rests, nose down as it sinks.
+const swimX = t => X0 + 3.2 * P.swim * t;
+const DEEP = 20;
+function depthAt(t, withBob = true) {
+  const top = 1.6 - (P.height - 1) * 3.2;
+  const up = smoother((t - 0.5) / 2.0);
+  // A slow, stately sink: it lingers at the top and spends its time going under in sight, not
+  // after it has already gone.
+  const down = smoother((t - 6.3) / 5.6) ** 2.4;
+  const env = smoother((t - 2.2) / 1.2) * (1 - smoother((t - 5.3) / 0.8));   // still before it sinks
+  const bob = 0.45 * Math.sin((t - 2.2) * 2 * Math.PI / 1.6) * env;
+  return lerp(DEEP, top, up * (1 - down)) + (withBob ? bob : 0);
+}
+function state(t) {
+  const x = swimX(t);
+  const depth = depthAt(t);
+  // Pitch follows the climb and the dive; the bob only nods it a little, so it doesn't rock.
+  const d = t => depthAt(t, false), b = t => depthAt(t) - depthAt(t, false);
+  const vy = (d(t + 0.02) - d(t - 0.02)) / 0.04;                  // dp/s, positive = sinking
+  const vb = (b(t + 0.02) - b(t - 0.02)) / 0.04;
+  const deg = 180 / Math.PI;
+  // The climb pitches it nose-up along its path. The sink is a gentle, steady nose-down tilt
+  // about the fluke tip (see whaleMatrix), so the tail never lifts as the head goes down.
+  const climb = t < 5 ? 0.42 * Math.atan2(vy, 3.2 * P.swim + 12) * deg : 0;
+  const dive = 10 * smoother((t - 6.4) / 4.0);
+  const angle = -3 + climb + 0.15 * Math.atan2(vb, 12) * deg;
+  const out = 1 - smoother((depth - 2) / (DEEP - 2));               // 1 at the surface, 0 deep
+  const stir = smoother((t - 0.3) / 1.2) * (1 - smoother((t - 7.5) / 3.0));
+  return {x, depth, angle, dive, out, stir};
+}
+
+function mound(x, s) {
+  const d = x - (s.x + 6 * P.size);
+  return (s.stir * 0.9 + s.out * 1.4) * P.bulge * Math.exp(-(d * d) / 160);
+}
+
+function surface(x, t, s) {
+  let h = mound(x, s) + ripples(x, t);
+  h = Math.max(-1.6, h);                              // a trough can only eat into the track so far
+  const calm = ease((x - LEFT) / 8) * ease((SEA_END - x) / 8);   // still at the bar's ends
+  return CY - 2 - h * calm;
+}
+
+// --- Spout: every particle is a pure function of its age ------------------------------------------
+function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+const DROPS = (() => { const r = rng(7); return Array.from({length: 46}, () => ({
+  delay: r() * 0.25, v: 0.75 + r() * 0.35, spread: (r() - 0.5) * 2, size: 0.45 + r() * 0.75, life: 1.3 + r() * 0.8 })); })();
+const MIST = (() => { const r = rng(19); return Array.from({length: 9}, () => ({
+  delay: 0.15 + r() * 0.35, h: 0.75 + r() * 0.3, dx: (r() - 0.5) * 3, r: 1.4 + r() * 1.4 })); })();
+const BLOW_AT = 2.2;
+
+function drawSpout(c, t, bx, by, ox, oy, th) {
+  const a = t - BLOW_AT;
+  if (a < 0 || a > 3.2) return;
+  const top = 15 * P.blow * P.size / 1.25;     // apex height in dp
+  const g = 34, v0 = Math.sqrt(2 * g * top);
+  const wind = 3.5;
+  c.fillStyle = th.spray;
+  // The column itself, shooting up out of the blowhole: what joins the spout to the whale.
+  const rise = Math.min(top * 0.9, v0 * Math.min(a, v0 / g) - 0.5 * g * Math.min(a, v0 / g) ** 2);
+  const colAlpha = 0.75 * (1 - ease((a - 0.3) / 0.6));
+  if (colAlpha > 0.01 && rise > 0.5) {
+    const lean = wind * a * a;
+    c.globalAlpha = colAlpha;
+    c.beginPath();
+    c.moveTo(bx - 0.5, by);
+    c.quadraticCurveTo(ox - 0.9 + lean * 0.3, oy - rise * 0.5, ox - 1.6 + lean, oy - rise);
+    c.arc(ox + lean, oy - rise, 1.6, Math.PI, 0);
+    c.quadraticCurveTo(ox + 0.9 + lean * 0.3, oy - rise * 0.5, bx + 0.5, by);
+    c.closePath(); c.fill();
+  }
+  for (const m of MIST) {                        // the bushy top, billowing and drifting
+    const age = a - m.delay; if (age <= 0) continue;
+    const k = ease(age / 0.5);
+    const alpha = 0.32 * k * (1 - ease((age - 0.5) / 1.8));
+    if (alpha <= 0.005) continue;
+    c.globalAlpha = alpha;
+    c.beginPath();
+    c.arc(ox + m.dx * (1 + age) + wind * age * age, oy - top * m.h * k + age * 1.2, m.r * (0.6 + age * 1.1), 0, 7);
+    c.fill();
+  }
+  for (const d of DROPS) {                       // droplets thrown up, falling back
+    const age = a - d.delay; if (age <= 0 || age > d.life) continue;
+    const v = v0 * d.v;
+    const y = v * age - 0.5 * g * age * age;
+    if (y < -1) continue;
+    const x = d.spread * (0.6 + 3.2 * age) + wind * age * age;
+    c.globalAlpha = 0.85 * (1 - ease((age - d.life * 0.5) / (d.life * 0.5)));
+    c.beginPath(); c.arc(ox + x, oy - y, d.size * (1 - 0.3 * age / d.life), 0, 7); c.fill();
+  }
+  c.globalAlpha = 1;
+}
+
+// --- The dolphin --------------------------------------------------------------------------------
+// A bottlenose, side-on, facing +x, about 47 units beak to fluke: a short, stubby beak with a
+// rounded tip, a rounded melon, a tall hooked dorsal fin, broad flippers, slim tail stock and
+// swept flukes (the far lobe shorter). Dark above, pale below.
+const DOLPHIN_D =
+  "M21.6,0.4 C21.8,-0.3 21.2,-0.8 20.3,-0.9 C19.2,-1 17.9,-0.95 17,-1.05 " +
+  "C15.9,-1.2 15.3,-1.9 14.6,-2.6 C13.2,-3.8 9.5,-4.3 4,-4.2 " +
+  "C1.8,-4.8 -1.2,-8.2 -5.4,-10.9 Q-6.6,-11.5 -6.1,-10.5 C-4.9,-8.4 -4.6,-6.2 -6.6,-3.7 " +
+  "C-10.6,-2.8 -14.5,-1.5 -18,-0.7 C-19.8,-1.3 -22.4,-3.4 -25.6,-4.4 Q-24.2,-1.8 -22.4,-0.05 " +
+  "Q-24,2 -25,3.8 C-22.2,2.8 -19.8,1.2 -18,0.7 C-14,1.5 -9,2.9 -3,3.7 C2,4.3 8,4.1 12,2.9 " +
+  "C14.4,2.2 15.8,1.6 17.2,1.5 C18.8,1.4 20.4,1.5 21.1,1.3 C21.5,1.1 21.7,0.8 21.6,0.4 Z";
+const P_BELLY_D = "M23,1 C19.5,1.15 16.8,1.4 14,1.5 C8,1.9 2,1.6 -4,2.2 C-9,2.6 -13,1.6 -17,0.75 L-26,6 L-26,12 L23,12 Z";
+const P_MOUTH = new Path2D("M21.3,0.4 Q18.6,0.65 15.9,0.2");
+const P_FLIPPER = new Path2D("M11,2.6 C9.6,4.2 8,6.4 6,7.8 Q5.3,8.2 5.6,7.4 C6.6,5.6 7.8,3.9 8.7,2.9 Z");
+const P_BEND = -4;
+const bentPaths = new Map();
+// The body bent smoothly along its path: every point behind P_BEND turned about it, by an angle
+// that grows towards the flukes.
+function bent(d, deg_) {
+  const key = d.length + ":" + Math.round(deg_);
+  if (bentPaths.has(key)) return bentPaths.get(key);
+  const a = Math.round(deg_) / (180 / Math.PI);
+  const p = new Path2D(d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (q, xs, ys) => {
+    const x = +xs, y = +ys;
+    if (x >= P_BEND) return q;
+    const th = a * Math.min(1, (P_BEND - x) / 20), dx = x - P_BEND;
+    return (P_BEND + dx * Math.cos(th) - y * Math.sin(th)).toFixed(2) + "," + (dx * Math.sin(th) + y * Math.cos(th)).toFixed(2);
+  }));
+  bentPaths.set(key, p); return p;
+}
+
+// --- The routine ---------------------------------------------------------------------------------
+const Q_DEF = {
+  speed: 30,     // dp/s, how fast the pod travels
+  leap: 1.45,    // s in the air (and breaking the surface) each leap
+  under: 0.7,    // s under water between leaps
+  height: 12.5,  // dp: how high the middle of a dolphin rises above the water
+  hang: 2.1,     // the arc's shape: 2 is a plain parabola; more lingers longer at the top
+  size: 0.8,     // dp per body unit: 0.8 makes a dolphin about 38 dp long
+  pod: 3,        // how many dolphins
+  splash: 1.1,
+};
+const Q = Object.assign({}, Q_DEF);
+const Q_KNOBS = [
+  ["speed", "Swimming speed", 12, 60, 1, " dp/s"],
+  ["leap", "Time in each leap", 0.5, 2, 0.05, " s"],
+  ["under", "Time under between leaps", 0.15, 1.5, 0.05, " s"],
+  ["height", "Leap height", 2, 18, 0.5, " dp"],
+  ["hang", "Hang time at the top", 2, 4, 0.05, ""],
+  ["size", "Dolphin size", 0.3, 1.1, 0.02, "×"],
+  ["pod", "Dolphins in the pod", 1, 4, 1, ""],
+  ["splash", "Splash", 0, 2, 0.05, "×"],
+];
+// The pod: where each starts (behind the line's left end), when its rhythm starts, its size.
+const POD = [
+  {x0: -14, phase: 0.0, k: 1.0},
+  {x0: -46, phase: 0.55, k: 0.92},
+  {x0: -70, phase: 0.25, k: 0.72},   // a calf, tucked in behind
+  {x0: -96, phase: 0.8, k: 0.95},
+];
+const WATER = CY - 2;
+const DIP = 5;   // dp: how far below the surface its middle is as a leap starts and ends
+
+// Every leap of every dolphin, fixed for the sighting: when it starts, where, and how big.
+let LEAPS = [], EVENTS2 = [], SPRAY = [], DURATION = 9;
+function plan() {
+  LEAPS = []; EVENTS2 = []; SPRAY = [];
+  const P = Q.leap + Q.under, span = Q.speed * Q.leap;
+  const r = rng(23);
+  for (let i = 0; i < Q.pod; i++) {
+    const p = POD[i];
+    for (let n = 0; n < 40; n++) {
+      // A little irregular, as real swimmers are.
+      const t0 = 0.4 + p.phase + n * P + (r() - 0.5) * 0.12;
+      const x0 = p.x0 + Q.speed * t0;
+      const len = Q.size * 46 * p.k;
+      if (x0 < LEFT + 4 + len * 0.3) continue;
+      if (x0 + span > SEA_END - 4 - len * 0.3) break;
+      const h = Q.height * p.k * (0.85 + r() * 0.3);
+      const leap = {i, t0, x0, span, h, k: p.k, len};
+      LEAPS.push(leap);
+      // It breaks the surface going up, and again coming down: a little hump of water each time.
+      const out = crossing(leap, false), into = crossing(leap, true);
+      EVENTS2.push({t: t0 + out * Q.leap, x: x0 + span * out, a: 1.1 * p.k * Q.splash, w: hump(3)});
+      EVENTS2.push({t: t0 + into * Q.leap, x: x0 + span * into, a: 1.4 * p.k * Q.splash, w: hump(3.5)});
+      for (const [s, dir] of [[out, 1], [into, -1]]) {
+        const tx = t0 + s * Q.leap, xx = x0 + span * s;
+        for (let j = 0; j < Math.round(9 * Q.splash * p.k); j++) {
+          const side = r() < 0.5 ? -1 : 1;
+          SPRAY.push({at: tx + r() * 0.12, x: xx + side * r() * 3 * p.k,
+            vx: (side * (2 + r() * 7) + dir * 6) * p.k, vy: (14 + r() * 16) * p.k, size: 0.3 + r() * 0.45});
+        }
+      }
+    }
+  }
+  const last = LEAPS.reduce((m, l) => Math.max(m, l.t0 + Q.leap), 0);
+  DURATION = last + 2.6;
+}
+// The leap's height profile, 0 at either end and 1 at the top: 1 - |2s - 1|^hang. A plain
+// parabola at hang 2; higher, it rises and falls faster at the ends and lingers at the top, the
+// moment of hang time that makes a leap look effortless.
+const arc = s => 1 - Math.pow(Math.abs(2 * s - 1), Q.hang);
+// Where along its leap (0..1) its middle crosses the surface, going up or coming down.
+function crossing(l, down) {
+  const H = l.h + DIP, u = Math.pow(1 - DIP / H, 1 / Q.hang);   // H arc(s) = DIP
+  return down ? (1 + u) / 2 : (1 - u) / 2;
+}
+// The dolphin's pose in a leap at time t, or null while it is under water between leaps.
+function pose(l, t) {
+  const s = (t - l.t0) / Q.leap;
+  if (s < 0 || s > 1) return null;
+  const H = l.h + DIP, u = 2 * s - 1;
+  const x = l.x0 + l.span * s, y = WATER + DIP - H * arc(s);
+  const dy = 2 * Q.hang * H * Math.pow(Math.abs(u), Q.hang - 1) * Math.sign(u) / l.span;
+  return {x, y, angle: Math.atan2(dy, 1) * 180 / Math.PI, bend: -16 * Math.sin(Math.PI * s), k: l.k};
+}
+
+function podRipples(x, t) {
+  const g = 220 * P.speed * P.speed, nu = 0.5 / P.reach;
+  let h = 0;
+  for (const e of EVENTS2) {
+    const age = t - e.t;
+    if (age <= 0 || age > 10) continue;
+    const r = Math.abs(x - e.x);
+    if (r > 30 + 60 * age) continue;
+    let s = 0;
+    for (let i = 0; i < KS.length; i++) {
+      const k = KS[i];
+      s += e.w[i] * Math.cos(k * r) * Math.cos(Math.sqrt(g * k) * age) * Math.exp(-nu * k * k * age - 0.12 * age / P.reach);
+    }
+    h += e.a * s * smoother(age / 0.25);
+  }
+  return h;
+}
+
+// --- The tide (as in art/sighting-tide-mockup.html) -----------------------------------------------
+P.size = 1.875;
+const DEEPER = 3, UNDER = [{d: 2.3, damp: 0.6, o: 0.45}, {d: 4.6, damp: 0.35, o: 0.28}], UNDER_W = 0.75;
+const T = {inAt: 0.8, inDur: 1.8, crest: 1.6, fillBack: 18, sightAt: 1.6, outDur: 3.5, drainBack: 34, backwash: 0.7};
+const outAt = () => T.sightAt + DURATION - 2.5;
+const TOTAL = () => outAt() + T.outDur + 0.8;
+const SPAN = SEA_END - LEFT;
+const inK = t => ease((t - T.inAt) / T.inDur);
+const frontAt = t => LEFT - 6 + (SPAN + 12) * inK(t);
+const outK = t => smoother((t - outAt()) / T.outDur);
+const edgeAt = t => SEA_END + T.drainBack * 0.6 - (SPAN + T.drainBack * 1.2) * outK(t);
+function fill(x, t) {
+  if (t < T.inAt) return 0;
+  const inF = smoother((frontAt(t) - x) / T.fillBack + 0.15);
+  const outF = t < outAt() ? 1 : smoother((edgeAt(t) - x) / T.drainBack + 0.2);
+  return Math.min(inF, outF);
+}
+function wave(x, t) {
+  if (t < T.inAt || t > T.inAt + T.inDur + 0.4) return 0;
+  const f = frontAt(t), d = x - f;
+  const amp = T.crest * ease((t - T.inAt) / 0.35) * (1 - smoother((f - (SEA_END - 18)) / 22));
+  const crest = d > 0 ? Math.exp(-((d / 2.2) ** 2)) : Math.exp(-((d / 7) ** 2));
+  return amp * (crest - 0.22 * Math.exp(-(((d + 11) / 5) ** 2)));
+}
+function backwash(x, t) {
+  if (t < outAt() || t > outAt() + T.outDur) return 0;
+  const d = x - (edgeAt(t) - T.drainBack * 0.45);
+  return T.backwash * Math.sin(Math.PI * outK(t)) * Math.exp(-((d / 10) ** 2));
+}
+function surfaceY(x, t) {
+  const tr = t - T.sightAt;
+  let h = tr > 0 ? Math.max(-1.6, podRipples(x, tr)) * fill(x, t) : 0;
+  h += wave(x, t) + backwash(x, t);
+  const calm = ease((x - LEFT) / 8) * ease((SEA_END - x) / 8);
+  return CY - 2 - h * calm;
+}
+
+// --- Drawing ------------------------------------------------------------------------------------
+function foamOf(th) { return th === THEMES.dark ? "#eef4ff" : "#9fbbe6"; }
+function drawDolphin(c, p, th) {
+  const shape = bent(DOLPHIN_D, p.bend), pale = bent(P_BELLY_D, p.bend);
+  const sc = Q.size * p.k;
+  c.save(); c.translate(p.x, p.y); c.rotate(p.angle * Math.PI / 180); c.scale(sc, sc);
+  c.lineJoin = "round";
+  c.strokeStyle = th.bg; c.lineWidth = 1.4 / sc; c.stroke(shape);
+  c.fillStyle = th.track; c.fill(shape);
+  c.save(); c.clip(shape); c.fillStyle = th.flip; c.globalAlpha = 0.85; c.fill(pale); c.restore();
+  c.fillStyle = th.track; c.fill(P_FLIPPER); c.strokeStyle = th.bg; c.lineWidth = 0.35; c.stroke(P_FLIPPER);
+  c.strokeStyle = th.line; c.lineWidth = 0.4; c.lineCap = "round"; c.globalAlpha = 0.6; c.stroke(P_MOUTH); c.globalAlpha = 1;
+  c.fillStyle = th.line; c.beginPath(); c.arc(13.7, -0.5, 0.42, 0, 7); c.fill();
+  c.restore();
+}
+function frame(cv, t, theme, cssW) {
+  const th = THEMES[theme];
+  const dpr = window.devicePixelRatio || 1;
+  cssW = cssW || cv.clientWidth || 800;
+  const k = cssW / W, Hh = 44;
+  if (cv.width !== Math.round(cssW * dpr)) { cv.width = Math.round(cssW * dpr); cv.height = Math.round(Hh * k * dpr); cv.style.width = cssW + "px"; cv.style.height = Hh * k + "px"; }
+  const c = cv.getContext("2d");
+  c.setTransform(dpr * k, 0, 0, dpr * k, 0, -4 * dpr * k);
+  c.fillStyle = th.bg; c.fillRect(0, 0, W, H);
+  c.fillStyle = th.inactive; c.beginPath(); c.roundRect(THUMB + 2 + GAP, CY - 2, W - 8 - (THUMB + 2 + GAP), 4, 2); c.fill();
+  c.fillStyle = th.track; c.beginPath(); c.roundRect(THUMB - 2, CY - 12, 4, 24, 2); c.fill();
+  c.fillStyle = th.text; c.font = "6px -apple-system,system-ui,sans-serif";
+  c.fillText("1:24", LEFT, H - 3); c.textAlign = "right"; c.fillText("3:58", W - 8, H - 3); c.textAlign = "left";
+
+  const tr = t - T.sightAt;
+  const xs = []; for (let x = LEFT; x <= SEA_END + 0.001; x += 0.5) xs.push(x);
+  const ys = xs.map(x => surfaceY(x, t));
+  const fs = xs.map(x => fill(x, t));
+  const bottom = i => CY + 2 + DEEPER * fs[i];
+
+  // The dolphins, only above the water.
+  c.save();
+  c.beginPath(); c.moveTo(LEFT - 10, -5);
+  for (let i = 0; i < xs.length; i++) c.lineTo(xs[i], ys[i] + 0.3);
+  c.lineTo(SEA_END, -5); c.closePath(); c.clip();
+  // Further back in the pod first, so the leader is in front.
+  for (const l of LEAPS.slice().sort((a, b) => b.i - a.i)) { const p = pose(l, tr); if (p) drawDolphin(c, p, th); }
+  c.restore();
+
+  // The sea.
+  const sea = new Path2D();
+  const r0 = (bottom(0) - (CY - 2)) / 2, r1 = (bottom(xs.length - 1) - (CY - 2)) / 2;
+  sea.moveTo(LEFT + r0, bottom(0));
+  sea.arc(LEFT + r0, (CY - 2 + bottom(0)) / 2, r0, Math.PI / 2, Math.PI * 1.5);
+  for (let i = 0; i < xs.length; i++) if (xs[i] > LEFT + r0 && xs[i] < SEA_END - r1) sea.lineTo(xs[i], ys[i]);
+  sea.lineTo(SEA_END - r1, CY - 2);
+  sea.arc(SEA_END - r1, (CY - 2 + bottom(xs.length - 1)) / 2, r1, -Math.PI / 2, Math.PI / 2);
+  for (let i = xs.length - 1; i >= 0; i--) if (xs[i] > LEFT + r0 && xs[i] < SEA_END - r1) sea.lineTo(xs[i], bottom(i));
+  sea.closePath();
+  c.fillStyle = th.track; c.fill(sea);
+  c.save(); c.clip(sea);
+  c.strokeStyle = foamOf(th); c.lineWidth = UNDER_W; c.lineCap = "round";
+  for (const u of UNDER) for (let i = 1; i < xs.length; i++) {
+    const f = Math.min(fs[i - 1], fs[i]);
+    if (f < 0.02 || xs[i] < LEFT + 2 || xs[i] > SEA_END - 2) continue;
+    c.globalAlpha = u.o * f; c.beginPath();
+    c.moveTo(xs[i - 1], CY - 2 + u.d + (ys[i - 1] - (CY - 2)) * u.damp);
+    c.lineTo(xs[i], CY - 2 + u.d + (ys[i] - (CY - 2)) * u.damp); c.stroke();
+  }
+  c.globalAlpha = 1; c.restore();
+
+  // Splashes: droplets thrown up where each dolphin breaks the surface, falling back.
+  c.fillStyle = th.spray;
+  for (const d of SPRAY) {
+    const a = tr - d.at; if (a <= 0) continue;
+    const y = CY - 2 - d.vy * a + 0.5 * 55 * a * a;
+    if (y > CY - 2 + 0.5 || a > 1.5) continue;
+    c.globalAlpha = 0.9; c.beginPath(); c.ellipse(d.x + d.vx * a, y, d.size * 0.75, d.size * (0.9 + Math.abs(d.vy - 55 * a) / 90), 0, 0, 7); c.fill();
+  }
+  c.globalAlpha = 1;
+}
+function closeUp(cv, theme) {
+  const th = THEMES[theme], dpr = window.devicePixelRatio || 1;
+  const cssW = Math.min(cv.clientWidth || 600, 600), cssH = cssW * 0.42;
+  if (cv.width !== Math.round(cssW * dpr)) { cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); cv.style.width = cssW + "px"; cv.style.height = cssH + "px"; }
+  const c = cv.getContext("2d");
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = th.bg; c.fillRect(0, 0, cssW, cssH);
+  const k = cssW / 60;
+  c.setTransform(dpr * k, 0, 0, dpr * k, dpr * cssW / 2, dpr * cssH / 2);
+  const sz = Q.size; Q.size = 1;
+  drawDolphin(c, {x: 0, y: 2, angle: 0, bend: -6, k: 1}, th);
+  Q.size = sz;
+}
+
+// --- Controls -------------------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+for (const [key, label, min, max, step, unit] of Q_KNOBS) {
+  const l = document.createElement("label");
+  l.innerHTML = `<span>${label}<b id="v-${key}"></b></span><input type="range" min="${min}" max="${max}" step="${step}" id="k-${key}">`;
+  $("knobs").appendChild(l);
+  const inp = l.querySelector("input"); inp.value = Q[key];
+  inp.addEventListener("input", () => { Q[key] = +inp.value; showKnobs(); plan(); });
+}
+function showKnobs() { for (const [key, , , , step, unit] of Q_KNOBS) $("v-" + key).textContent = (+Q[key]).toFixed(step < 1 ? 2 : 0) + unit; }
+$("reset").onclick = () => { Object.assign(Q, Q_DEF); for (const [key] of Q_KNOBS) $("k-" + key).value = Q[key]; showKnobs(); plan(); };
+showKnobs(); plan();
+
+let t = 0, playing = true, last = performance.now();
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; };
+$("restart").onclick = () => { t = 0; };
+$("scrub").addEventListener("input", e => { t = +e.target.value; playing = false; $("play").textContent = "Play"; });
+$("theme").value = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const total = TOTAL();
+  $("scrub").max = total.toFixed(2);
+  if (playing) t = (t + dt * +$("rate").value) % total;
+  $("scrub").value = t; $("time").textContent = t.toFixed(2) + " s / " + total.toFixed(1) + " s";
+  frame($("big"), t, $("theme").value);
+  frame($("small"), t, $("theme").value, 200);
+  closeUp($("close"), $("theme").value);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
