@@ -14,9 +14,9 @@ Repo: https://github.com/crunchbank/WhaleSong.git
 Binaries: https://github.com/crunchbank/WhaleSong/releases/download/whalesong-%v/WhaleSong-%v.apk
 
 Builds:
-  - versionName: '1.5'
-    versionCode: 150
-    commit: d8093ab64891b2fb8be9c397607a9e16d54071ab
+  - versionName: '1.6'
+    versionCode: 160
+    commit: 8431dcc9ff7f584326f49fa96438f8d5bcd0fa5d
     subdir: app
     submodules: true
     sudo:
@@ -37,5 +37,5 @@ AllowedAPKSigningKeys: d6f1b44019fec47e96103d24539ab8f017fd6c1198d3898b965273ba7
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^whalesong-[\d.]+$
-CurrentVersion: '1.5'
-CurrentVersionCode: 150
+CurrentVersion: '1.6'
+CurrentVersionCode: 160
