@@ -101,6 +101,14 @@ class WhaleSightings(
     /** Where on the bar this sighting is drawn: its sea's offset along the line, and its scale. */
     private var offsetDp = 0f
     private var scale = 1f
+    /**
+     * WhaleSong: whether this sighting runs the other way: the routine mirrored within its own
+     * stretch of sea (so it never leaves the water), while the tide still comes in from the left.
+     */
+    private var mirrored = false
+
+    /** A routine x, mirrored within the routine's sea when [mirrored]; its own inverse. */
+    private fun flip(x: Float) = if (mirrored) Routine.LEFT + Routine.SEA_END - x else x
 
     private val frame =
         object : Choreographer.FrameCallback {
@@ -198,7 +206,12 @@ class WhaleSightings(
         summoned = summon
         summonedSong = songKey()
         lastSightingSong = songKey()
-        routine = pickRoutine()
+        // WhaleSong: past halfway through the song, a whale sometimes comes from the other side.
+        val secondHalf = fraction() > 0.5f
+        routine = pickRoutine(secondHalf)
+        mirrored =
+            debugProp("debug.whalesong.mirror")?.let { it == "1" }
+                ?: (secondHalf && Random.nextFloat() < MIRROR_CHANCE)
         // Each routine is designed in a sea of SEA_DP; a shorter played line scales it down to fit,
         // a longer one places it somewhere along the line.
         val sea = seaWidthDp()
@@ -208,7 +221,8 @@ class WhaleSightings(
         fadeFrom = -1f
         // WhaleSong: the incoming wave laps against the thumb end as it arrives, sending a small
         // ripple back along the line: in the routine's own units and clock.
-        routine?.sea?.add(IN_DUR * LAP_AT - LEAD, (sea - 3f - offsetDp) / scale + Routine.LEFT, LAP_DP / scale, 4f)
+        // (Where the routine is mirrored, so is its sea: the ripple still starts at the thumb.)
+        routine?.sea?.add(IN_DUR * LAP_AT - LEAD, flip((sea - 3f - offsetDp) / scale + Routine.LEFT), LAP_DP / scale, 4f)
         drawable.setBounds(0, 0, host.width, host.height)
         host.overlay.add(drawable)
         lastFrameNanos = 0L
@@ -217,17 +231,19 @@ class WhaleSightings(
 
     /**
      * Surfacing and the deep dive are the common sightings, a mother and calf less so, a breach
-     * rare (about one in nine), and never the first of a session.
+     * rare (about one in nine), and never the first of a session. WhaleSong: in the second half of
+     * a song a breach is three times as likely (about one in four).
      */
-    private fun pickRoutine(): Routine {
+    private fun pickRoutine(secondHalf: Boolean): Routine {
         val forced = debugProp("debug.whalesong.routine")?.toIntOrNull()
+        val breaches = if (secondHalf) 3 else 1
         val roll =
             when (forced) {
                 0 -> 0
                 1 -> 3
                 2 -> 6
                 3 -> 8
-                else -> Random.nextInt(if (sightings > 1) 9 else 8)
+                else -> Random.nextInt(if (sightings > 1) 8 + breaches else 8)
             }
         return when {
             roll < 3 -> SurfaceRoutine()
@@ -314,7 +330,8 @@ class WhaleSightings(
     /**
      * Debug builds only: system properties for trying the routines out. `debug.whalesong.routine`
      * (0 surface, 1 fluke, 2 cruise, 3 breach) picks every sighting's routine and
-     * `debug.whalesong.gap` sets the seconds between sightings, e.g.
+     * `debug.whalesong.gap` sets the seconds between sightings and `debug.whalesong.mirror` (1 or
+     * 0) forces every sighting to run mirrored or not, e.g.
      * `adb shell setprop debug.whalesong.routine 3`.
      */
     private fun debugProp(name: String): String? {
@@ -428,11 +445,11 @@ class WhaleSightings(
         private var r: Routine? = null
 
         /** The routine's x for a px x along the line. */
-        private fun routineX(px: Float) = ((px - trackLeft) / density - offsetDp) / scale + Routine.LEFT
+        private fun routineX(px: Float) = flip(((px - trackLeft) / density - offsetDp) / scale + Routine.LEFT)
 
         override fun surface(x: Float): Float {
             val rt = r ?: return 0f
-            val px = trackLeft + (offsetDp + (x - Routine.LEFT) * scale) * density
+            val px = trackLeft + (offsetDp + (flip(x) - Routine.LEFT) * scale) * density
             val f = (px - sampleStart) / step
             if (count == 0 || f < 0f || f > count - 1) return rt.water
             val i = f.toInt().coerceAtMost(count - 2)
@@ -510,6 +527,10 @@ class WhaleSightings(
                 c.translate(trackLeft + offsetDp * d, waterPx)
                 c.scale(unit, unit)
                 c.translate(-Routine.LEFT, -rt.water)
+                if (mirrored) {
+                    c.translate(Routine.LEFT + Routine.SEA_END, 0f)
+                    c.scale(-1f, 1f)
+                }
             }
 
             // Take the line's played part away: the sea is drawn in its place.
@@ -652,6 +673,8 @@ class WhaleSightings(
         /** When (of the way across) the wave laps against the thumb end, and how hard, dp. */
         const val LAP_AT = 0.82f
         const val LAP_DP = 1f
+        /** How often a sighting past halfway through the song comes from the other side. */
+        const val MIRROR_CHANCE = 0.5f
         /** The ebb starts this long before the routine ends, and takes this long, s. */
         const val EBB_OVERLAP = 2.5f
         const val OUT_DUR = 3.5f
