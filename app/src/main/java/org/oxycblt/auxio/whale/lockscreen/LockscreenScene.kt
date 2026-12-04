@@ -510,35 +510,37 @@ internal class LockscreenScene : Stage {
         /** The dolphin bends behind here, more and more towards its tail. */
         private const val D_BEND = -4f
 
+        // Every subject sits left of the middle: the Pixel's player puts an opaque pause button at
+        // about 71% to 86% across, and its title (which the picture shows through) on the left.
         private val LIBRARY: List<Picture> =
             listOf(
                 // Bursting out: nose to the sky, the sea falling off it.
-                Hump({ it.cross + 0.32f }, 0.6f),
+                Hump({ it.cross + 0.32f }, 0.42f),
                 // Near the top, flippers flung out like wings.
-                Hump({ it.atTop - 0.1f }, 0.58f),
+                Hump({ it.atTop - 0.1f }, 0.4f),
                 // Twisting over: rolling onto its back, the pale belly showing.
-                Hump({ lerp(it.atTop, it.land, 0.45f) }, 0.56f),
+                Hump({ lerp(it.atTop, it.land, 0.45f) }, 0.4f),
                 // The crash: on its back, about to slam down, the spray starting.
-                Hump({ it.land - 0.2f }, 0.56f),
+                Hump({ it.land - 0.2f }, 0.4f),
                 // Mother and calf, breaching side by side.
-                Hump({ it.atTop - 0.25f }, 0.68f, Calf(-55f, { it.cross + 0.3f }, 0.6f)),
+                Hump({ it.atTop - 0.25f }, 0.34f, Calf(50f, { it.cross + 0.3f }, 0.6f)),
                 // A dolphin at the top of its leap, dripping.
-                Pod(5, listOf(Dolphin(70f, 146f, 34f, 0.46f, 1.3f))),
+                Pod(5, listOf(Dolphin(30f, 106f, 34f, 0.46f, 1.3f))),
                 // Two in step.
                 Pod(
                     9,
                     listOf(
-                        Dolphin(66f, 140f, 32f, 0.5f, 1.2f),
-                        Dolphin(98f, 164f, 24f, 0.36f, 0.9f, far = true),
+                        Dolphin(26f, 100f, 32f, 0.5f, 1.2f),
+                        Dolphin(58f, 124f, 24f, 0.36f, 0.9f, far = true),
                     ),
                 ),
                 // The pod: one going in, one at the top, one coming out.
                 Pod(
                     13,
                     listOf(
-                        Dolphin(40f, 100f, 24f, 0.84f, 0.9f, far = true),
-                        Dolphin(76f, 140f, 32f, 0.5f, 1.1f),
-                        Dolphin(126f, 190f, 26f, 0.17f, 1.0f),
+                        Dolphin(6f, 64f, 24f, 0.84f, 0.9f, far = true),
+                        Dolphin(40f, 104f, 32f, 0.5f, 1.1f),
+                        Dolphin(96f, 156f, 26f, 0.17f, 1.0f),
                     ),
                 ),
             )

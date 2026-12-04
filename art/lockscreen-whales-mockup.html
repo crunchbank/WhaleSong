@@ -26,20 +26,28 @@
   .status { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 14px; opacity: .9; }
   .clock { font-size: 76px; font-weight: 300; line-height: 1; margin: 34px 10px 6px; letter-spacing: -1px; }
   .date { font-size: 15px; margin: 0 12px 18px; opacity: .9; }
-  .card { position: relative; width: 332px; height: 154px; border-radius: 28px; overflow: hidden; margin: 0 auto; background: #000; }
+  /* The Pixel's lock screen player (Android 17), measured off a screenshot: everything placed in
+     fractions of the card, so the gallery tiles can carry the same controls at any size. */
+  .card { position: relative; width: 332px; aspect-ratio: 2.156; border-radius: 28px; overflow: hidden; margin: 0 auto; background: #000; container-type: inline-size; }
+  .tile .card { width: 100%; border-radius: 20px; }
   .card canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 200ms linear; }
-  .scrim { position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, rgba(10,12,20,.72) 0%, rgba(10,12,20,.38) 55%, rgba(10,12,20,.30) 100%); }
-  .ui { position: absolute; inset: 0; padding: 14px 16px; z-index: 3; }
-  .chip { position: absolute; right: 14px; top: 14px; background: #e4e8ff; color: #1b2140; border-radius: 14px; font-size: 12px; padding: 4px 10px; }
-  .play { position: absolute; left: 16px; top: 16px; width: 0; height: 0; border-left: 12px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; opacity: .9; }
-  .title { position: absolute; left: 22px; top: 56px; font-size: 16px; font-weight: 500; text-shadow: 0 1px 3px rgba(0,0,0,.4); max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .artist { position: absolute; left: 22px; top: 78px; font-size: 13px; opacity: .85; }
-  .pause { position: absolute; right: 22px; top: 58px; width: 56px; height: 40px; border-radius: 14px; background: #e4e8ff; display: grid; place-items: center; }
-  .pause::before, .pause::after { content: ""; width: 4px; height: 14px; background: #1b2140; border-radius: 1px; position: absolute; }
-  .pause::before { margin-left: -9px; } .pause::after { margin-left: 9px; }
-  .seek { position: absolute; left: 16px; right: 48px; bottom: 22px; height: 2px; background: rgba(255,255,255,.35); border-radius: 1px; }
-  .seek i { position: absolute; left: 0; top: -1px; height: 4px; width: 38%; background: #fff; border-radius: 2px; }
-  .skip { position: absolute; right: 18px; bottom: 14px; font-size: 15px; opacity: .9; cursor: pointer; }
+  .scrim { position: absolute; inset: 0; z-index: 2; background: rgba(22,27,38,.58); }
+  .ui { position: absolute; inset: 0; z-index: 3; color: #fff; font-size: 4cqw; }
+  .ui > * { position: absolute; }
+  .ui .ico { left: 4%; top: 10%; width: 6%; height: 10%; border-radius: 1cqw; border: .5cqw solid #cfe0ff; opacity: .9; box-sizing: border-box; }
+  .ui .chip { left: 73%; width: 23%; top: 9.5%; height: 12%; background: #d6e6ff; color: #12203a; border-radius: 6cqw; font-size: 2.9cqw; display: grid; place-items: center; }
+  .ui .lt, .ui .gt { top: 50%; transform: translateY(-50%); font-size: 5cqw; opacity: .85; }
+  .ui .lt { left: 5%; opacity: .4; } .ui .gt { left: 92.5%; }
+  .ui .title { left: 12.2%; top: 43%; max-width: 52%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 4.1cqw; }
+  .ui .artist { left: 12.2%; top: 56%; font-size: 3.4cqw; opacity: .85; white-space: nowrap; }
+  .ui .pause { left: 71.2%; width: 14.8%; top: 41%; height: 23%; border-radius: 4cqw; background: #d6e6ff; }
+  .ui .pause::before, .ui .pause::after { content: ""; position: absolute; top: 33%; height: 34%; width: 7%; background: #12203a; border-radius: .3cqw; }
+  .ui .pause::before { left: 38%; } .ui .pause::after { left: 55%; }
+  .ui .row { left: 0; right: 0; top: 87.5%; transform: translateY(-50%); height: 0; }
+  .ui .row i { position: absolute; top: 0; transform: translate(-50%, -50%); font-style: normal; font-size: 4cqw; }
+  .ui .seek { left: 16%; width: 44%; top: 87.5%; height: .5cqw; background: rgba(255,255,255,.35); }
+  .ui .seek b { position: absolute; left: 0; top: -1.6cqw; width: .9cqw; height: 3.6cqw; background: #fff; border-radius: .5cqw; }
+  .ui .dots { left: 50%; top: 96%; transform: translate(-50%, -50%); font-size: 2cqw; letter-spacing: .6cqw; opacity: .7; }
   .note { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font-size: 13px; opacity: .8; padding: 0 24px; }
   .side { flex: 1 1 520px; min-width: 0; }
   .controls { background: var(--panel); border-radius: 20px; padding: 16px 18px; }
@@ -54,10 +62,11 @@
   button.seg[aria-pressed="true"], button.primary { background: var(--accent); color: var(--bg); border-color: transparent; }
   .grid { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
   .tile { cursor: pointer; }
-  .tile canvas { width: 100%; aspect-ratio: 2.156; border-radius: 14px; display: block; outline: 3px solid transparent; outline-offset: 2px; }
-  .tile.on canvas { outline-color: var(--accent); }
-  .tile div { font-size: 13px; color: var(--sub); margin-top: 4px; }
-  .tile div b { color: var(--text); font-weight: 500; }
+  .tile .card { outline: 3px solid transparent; outline-offset: 2px; }
+  .tile.on .card { outline-color: var(--accent); }
+  .bare .tile .scrim, .bare .tile .ui { display: none; }
+  .tile > .cap { font-size: 13px; color: var(--sub); margin-top: 4px; }
+  .tile > .cap b { color: var(--text); font-weight: 500; }
 </style>
 </head>
 <body>
@@ -69,11 +78,7 @@
     <div class="card" id="card">
       <canvas id="a"></canvas><canvas id="b" style="opacity:0"></canvas>
       <div class="scrim"></div>
-      <div class="ui">
-        <div class="play"></div><div class="chip">This phone</div>
-        <div class="title" id="song">Second Movement: Breach</div><div class="artist" id="artist">Lumen Tide</div>
-        <div class="pause"></div><div class="seek"><i></i></div><div class="skip" id="skip" title="Next song">⏭</div>
-      </div>
+      <div class="ui" id="ui"></div>
     </div>
     <div class="note">Mock lock screen. Android draws the card; WhaleSong sends one still picture per song.</div>
   </div>
@@ -85,6 +90,7 @@
          moves on to the next picture in the library. The sky follows the phone's clock.</p>
       <div class="row">
         <button class="seg primary" id="next">Next song</button>
+        <button class="seg" id="ctl" aria-pressed="true">Player controls on the tiles</button>
         <button class="seg" id="devtime" aria-pressed="true">Use this device's time</button>
       </div>
       <label><span>Time of day<b id="v-hour"></b></span><input id="hour" type="range" min="0" max="23.75" step="0.25" value="21"></label>
@@ -685,19 +691,24 @@ function dolphins(c, pal, o) {
 
 // --- The library ---------------------------------------------------------------------------------
 const LIBRARY = [
-  {name: "Bursting out", note: "Nose to the sky, the sea falling off it.", draw: (c, p) => humpback(c, p, {t: F => F.cross + 0.32, at: 0.6})},
-  {name: "Flippers flung wide", note: "Near the top, flippers out like wings.", draw: (c, p) => humpback(c, p, {t: F => F.atTop - 0.1, at: 0.58})},
-  {name: "Twisting over", note: "Rolling onto its back, the pale belly showing.", draw: (c, p) => humpback(c, p, {t: F => lerp(F.atTop, F.land, 0.45), at: 0.56})},
-  {name: "The crash", note: "Slamming down on its back, the spray just starting.", draw: (c, p) => humpback(c, p, {t: F => F.land - 0.2, at: 0.56})},
-  {name: "Mother and calf", note: "Breaching side by side, the calf a beat behind.", draw: (c, p) => humpback(c, p, {t: F => F.atTop - 0.25, at: 0.68, calf: {dx: -44, t: F => F.cross + 0.3, size: 0.6}})},
-  {name: "Leaping dolphin", note: "At the top of its leap, dripping.", draw: (c, p) => dolphins(c, p, {pod: [{xA: 70, xB: 146, h: 34, s: 0.46, k: 1.3}]})},
-  {name: "Two in step", note: "A pair leaping together.", draw: (c, p) => dolphins(c, p, {seed: 9, pod: [{xA: 66, xB: 140, h: 32, s: 0.5, k: 1.2}, {xA: 98, xB: 164, h: 24, s: 0.36, k: 0.9, far: true}]})},
-  {name: "The pod", note: "One going in, one at the top, one coming out.", draw: (c, p) => dolphins(c, p, {seed: 13, pod: [{xA: 40, xB: 100, h: 24, s: 0.84, k: 0.9, far: true}, {xA: 76, xB: 140, h: 32, s: 0.5, k: 1.1}, {xA: 126, xB: 190, h: 26, s: 0.17, k: 1.0}]})},
+  {name: "Bursting out", note: "Nose to the sky, the sea falling off it.", draw: (c, p) => humpback(c, p, {t: F => F.cross + 0.32, at: 0.42})},
+  {name: "Flippers flung wide", note: "Near the top, flippers out like wings.", draw: (c, p) => humpback(c, p, {t: F => F.atTop - 0.1, at: 0.4})},
+  {name: "Twisting over", note: "Rolling onto its back, the pale belly showing.", draw: (c, p) => humpback(c, p, {t: F => lerp(F.atTop, F.land, 0.45), at: 0.4})},
+  {name: "The crash", note: "Slamming down on its back, the spray just starting.", draw: (c, p) => humpback(c, p, {t: F => F.land - 0.2, at: 0.4})},
+  {name: "Mother and calf", note: "Breaching side by side, the calf a beat behind.", draw: (c, p) => humpback(c, p, {t: F => F.atTop - 0.25, at: 0.34, calf: {dx: 40, t: F => F.cross + 0.3, size: 0.6}})},
+  {name: "Leaping dolphin", note: "At the top of its leap, dripping.", draw: (c, p) => dolphins(c, p, {pod: [{xA: 30, xB: 106, h: 34, s: 0.46, k: 1.3}]})},
+  {name: "Two in step", note: "A pair leaping together.", draw: (c, p) => dolphins(c, p, {seed: 9, pod: [{xA: 26, xB: 100, h: 32, s: 0.5, k: 1.2}, {xA: 58, xB: 124, h: 24, s: 0.36, k: 0.9, far: true}]})},
+  {name: "The pod", note: "One going in, one at the top, one coming out.", draw: (c, p) => dolphins(c, p, {seed: 13, pod: [{xA: 6, xB: 64, h: 24, s: 0.84, k: 0.9, far: true}, {xA: 40, xB: 104, h: 32, s: 0.5, k: 1.1}, {xA: 96, xB: 156, h: 26, s: 0.17, k: 1.0}]})},
 ];
 
 // --- Page ----------------------------------------------------------------------------------------
 const $ = id => document.getElementById(id);
 const SONGS = [["Second Movement: Breach", "Lumen Tide"], ["Pelagic", "The Kelp Line"], ["Under the Swell", "Mariana Hart"], ["Bioluminescence", "Night Current"], ["Saltwater Hymn", "Fathom Choir"], ["Whale Fall", "Lumen Tide"], ["Tidepool Waltz", "Coral & Coast"], ["Deep Blue Lullaby", "Mariana Hart"]];
+const UI = `<div class="ico"></div><div class="chip">▯ This phone</div><div class="lt">‹</div><div class="gt">›</div>
+  <div class="title"></div><div class="artist"></div><div class="pause"></div>
+  <div class="row"><i style="left:6%">⏮</i><i style="left:70%">⏭</i><i style="left:82%">⇄</i><i style="left:94%">⤨</i></div>
+  <div class="seek"><b></b></div><div class="dots">●●</div>`;
+function fillUI(el, i) { el.innerHTML = UI; el.querySelector(".title").textContent = SONGS[i % SONGS.length][0]; el.querySelector(".artist").textContent = SONGS[i % SONGS.length][1]; }
 let hour = 21, useDevice = true, pal = paletteAt(hour), current = 0, song = 0;
 const A = $("a"), B = $("b");
 for (const cv of [A, B]) { cv.width = ART_W; cv.height = ART_H; }
@@ -716,16 +727,22 @@ function gallery() {
   const g = $("grid"); g.innerHTML = "";
   LIBRARY.forEach((s, i) => {
     const t = document.createElement("div"); t.className = "tile" + (i === current ? " on" : "");
+    const card = document.createElement("div"); card.className = "card";
     const cv = document.createElement("canvas"); cv.width = ART_W; cv.height = ART_H; render(i, cv);
-    const l = document.createElement("div"); l.innerHTML = `<b>${i + 1}. ${s.name}</b> · ${s.note}`;
-    t.append(cv, l); t.onclick = () => show(i); g.appendChild(t);
+    const scrim = document.createElement("div"); scrim.className = "scrim";
+    const ui = document.createElement("div"); ui.className = "ui"; fillUI(ui, i);
+    card.append(cv, scrim, ui);
+    const l = document.createElement("div"); l.className = "cap"; l.innerHTML = `<b>${i + 1}. ${s.name}</b> · ${s.note}`;
+    t.append(card, l); t.onclick = () => show(i); g.appendChild(t);
   });
 }
 function nextSong() {
-  song = (song + 1) % SONGS.length; $("song").textContent = SONGS[song][0]; $("artist").textContent = SONGS[song][1];
+  song = (song + 1) % SONGS.length; fillUI($("ui"), song);
   show((current + 1) % LIBRARY.length);
 }
-$("next").onclick = nextSong; $("skip").onclick = nextSong;
+$("next").onclick = nextSong;
+$("ctl").onclick = () => { const on = !document.body.classList.toggle("bare"); $("ctl").setAttribute("aria-pressed", on); };
+fillUI($("ui"), 0);
 const phase = h => h < 5 || h >= 20 ? "night" : h < 8 ? "dawn" : h < 17 ? "day" : "dusk";
 function deviceHour() { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
 function setHour(h) {
