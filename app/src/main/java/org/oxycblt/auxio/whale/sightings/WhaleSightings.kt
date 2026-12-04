@@ -21,9 +21,11 @@ package org.oxycblt.auxio.whale.sightings
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Handler
@@ -36,8 +38,11 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.slider.Slider
 import com.google.android.material.slider.WavySlider
+import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -108,7 +113,7 @@ class WhaleSightings(
                 clock += dt
                 val carryOn = if (summoned) songKey() == summonedSong else canContinue()
                 if (fadeFrom < 0f && (!carryOn || opacity() < 0.5f)) fadeFrom = clock
-                if (clock >= r.duration || (fadeFrom >= 0f && clock - fadeFrom >= FADE)) {
+                if (clock >= endOf(r) || (fadeFrom >= 0f && clock - fadeFrom >= FADE)) {
                     stopSighting()
                     return
                 }
@@ -201,6 +206,9 @@ class WhaleSightings(
         offsetDp = Random.nextFloat() * max(0f, sea - SEA_DP)
         clock = 0f
         fadeFrom = -1f
+        // WhaleSong: the incoming wave laps against the thumb end as it arrives, sending a small
+        // ripple back along the line: in the routine's own units and clock.
+        routine?.sea?.add(IN_DUR * LAP_AT - LEAD, (sea - 3f - offsetDp) / scale + Routine.LEFT, LAP_DP / scale, 4f)
         drawable.setBounds(0, 0, host.width, host.height)
         host.overlay.add(drawable)
         lastFrameNanos = 0L
@@ -243,6 +251,64 @@ class WhaleSightings(
             // A queued, summoned whale follows straight on; otherwise back to waiting.
             schedule(if (pending > 0) QUEUE_DELAY_MS else POLL_MS)
         }
+    }
+
+    // --- The tide: the sea rolls in as a little wave, and ebbs away at the end ---------------------
+    // Designed in art/sighting-tide-mockup.html. The sighting's clock starts as the wave sets off
+    // from the line's left end; the routine starts LEAD seconds later, and the water starts to ebb
+    // EBB_OVERLAP seconds before the routine ends, while its last ripples settle.
+
+    /** The routine's own clock. */
+    private fun routineTime() = max(0f, clock - LEAD)
+
+    private fun ebbAt(r: Routine) = LEAD + r.duration - EBB_OVERLAP
+
+    private fun endOf(r: Routine) = ebbAt(r) + OUT_DUR
+
+    /** How far the incoming wave has got, 0 to 1. */
+    private fun inK() = ease(clock / IN_DUR)
+
+    /** How far the water has ebbed, 0 to 1. */
+    private fun outK(r: Routine) = smoother((clock - ebbAt(r)) / OUT_DUR)
+
+    /** The incoming wave's front, dp along a played line [seaDp] long: from off its left end to past the thumb. */
+    private fun frontDp(seaDp: Float) = -6f + (seaDp + 12f) * inK()
+
+    /** The ebbing water's edge, dp: from past the thumb end back to off the left end. */
+    private fun edgeDp(r: Routine, seaDp: Float) =
+        seaDp + DRAIN_BACK_DP * 0.6f - (seaDp + DRAIN_BACK_DP * 1.2f) * outK(r)
+
+    /** How much of the sea's depth has come in at [xd] dp along the line: 0 just the line, 1 the full sea. */
+    private fun fill(r: Routine, xd: Float, seaDp: Float): Float {
+        val inF = smoother((frontDp(seaDp) - xd) / FILL_BACK_DP + 0.15f)
+        val outF = if (clock < ebbAt(r)) 1f else smoother((edgeDp(r, seaDp) - xd) / DRAIN_BACK_DP + 0.2f)
+        return min(inF, outF)
+    }
+
+    /** How strongly the wave shows: it builds as it sets off and dies as it reaches the thumb end. */
+    private fun waveAmp(seaDp: Float) =
+        if (clock > IN_DUR + 0.4f) 0f
+        else ease(clock / 0.35f) * (1f - smoother((frontDp(seaDp) - (seaDp - 18f)) / 22f))
+
+    /**
+     * The incoming wave, dp above calm at [xd]: a crest leaning forward (steep in front, a long
+     * back) with a little trough behind it.
+     */
+    private fun wave(xd: Float, seaDp: Float): Float {
+        val amp = CREST_DP * waveAmp(seaDp)
+        if (amp <= 0f) return 0f
+        val d = xd - frontDp(seaDp)
+        val crest = if (d > 0f) exp(-(d / 2.2f) * (d / 2.2f)) else exp(-(d / 7f) * (d / 7f))
+        val behind = (d + 11f) / 5f
+        return amp * (crest - 0.22f * exp(-behind * behind))
+    }
+
+    /** The water sliding back out: a low, soft swell riding the receding edge, dp. */
+    private fun backwash(r: Routine, xd: Float, seaDp: Float): Float {
+        if (clock < ebbAt(r)) return 0f
+        val k = sin(PI.toFloat() * outK(r))
+        val d = (xd - (edgeDp(r, seaDp) - DRAIN_BACK_DP * 0.45f)) / 10f
+        return BACKWASH_DP * k * exp(-d * d)
     }
 
     /**
@@ -328,6 +394,30 @@ class WhaleSightings(
         private val underPath = Path()
         private val above = Path()
         private var ys = FloatArray(0)
+        private var bottoms = FloatArray(0)
+        private var fills = FloatArray(0)
+        private var shaderColours = IntArray(0)
+        private var shaderStops = FloatArray(0)
+
+        /**
+         * A horizontal gradient of [colour] whose opacity follows how much sea has come in along
+         * the line, from this frame's samples (every few dp is plenty). The paint's own alpha
+         * still applies on top.
+         */
+        fun fillShader(seaStart: Float, colour: Int): Shader {
+            val n = count / 4 + 2
+            if (shaderColours.size != n) {
+                shaderColours = IntArray(n)
+                shaderStops = FloatArray(n)
+            }
+            for (k in 0 until n) {
+                val i = min(count - 1, k * 4)
+                shaderStops[k] = k / (n - 1f)
+                shaderColours[k] = (colour and 0x00ffffff) or ((255 * fills[i]).toInt().coerceIn(0, 255) shl 24)
+            }
+            val end = seaStart + (n - 1) * 4 * step
+            return LinearGradient(seaStart, 0f, end, 0f, shaderColours, shaderStops, Shader.TileMode.CLAMP)
+        }
         private var count = 0
         // This frame's mapping, px.
         private var trackLeft = 0f
@@ -368,9 +458,9 @@ class WhaleSightings(
             val seaEnd = thumbX - thumbClearance()
             // WhaleSong 1.5: the sea runs a little deeper than the line, below the same surface,
             // so there's more water to slosh about. Its rounded ends grow to match.
-            val seaBottom = cy + half + SEA_DEEPER_DP * d
-            val cap = (seaBottom - waterPx) / 2f
-            if (seaEnd - seaStart < 2f * cap) return
+            // WhaleSong: only as deep as the water that has come in (see fill()).
+            val fullCap = (cy + half + SEA_DEEPER_DP * d - waterPx) / 2f
+            if (seaEnd - seaStart < 2f * fullCap) return
             val seaDp = (seaEnd - seaStart) / d
             unit = scale * d
             step = d
@@ -384,21 +474,32 @@ class WhaleSightings(
             )
 
             // The water, sampled every dp along the played line.
-            rt.prepare(clock)
-            rt.sea.prepare(clock)
+            val t = routineTime()
+            rt.prepare(t)
+            rt.sea.prepare(t)
             sampleStart = seaStart
             count = ((seaEnd - seaStart) / step).toInt() + 2
-            if (ys.size < count) ys = FloatArray(count + 64)
+            if (ys.size < count) {
+                ys = FloatArray(count + 64)
+                bottoms = FloatArray(count + 64)
+                fills = FloatArray(count + 64)
+            }
             for (i in 0 until count) {
                 val px = min(seaStart + i * step, seaEnd)
                 val x = routineX(px)
+                val xd = (px - seaStart) / d
+                val f = fill(rt, xd, seaDp)
                 val calmPatch = rt.calm(x)
                 var h = rt.mound(x) + rt.sea.height(x) * (1f - 0.85f * calmPatch) + 0.5f * calmPatch
                 h *= scale // the routine's dp to the bar's
                 h = max(-1.6f, h) // a trough can only eat into the line so far
-                val xd = (px - seaStart) / d
+                // The routine's water moves only where the sea has come in; the tide's own wave
+                // and backwash ride on top.
+                h = h * f + wave(xd, seaDp) + backwash(rt, xd, seaDp)
                 h *= ease(xd / 8f) * ease((seaDp - xd) / 8f) * fade // calm at the line's ends
                 ys[i] = waterPx - h * d
+                fills[i] = f
+                bottoms[i] = cy + half + SEA_DEEPER_DP * d * f
             }
 
             canvas.save()
@@ -422,7 +523,7 @@ class WhaleSightings(
 
             canvas.save()
             toRoutine(canvas)
-            rt.behind(canvas, clock, this, ink, paint)
+            rt.behind(canvas, t, this, ink, paint)
             canvas.restore()
 
             // The whales, only where they are above the water.
@@ -434,26 +535,35 @@ class WhaleSightings(
             canvas.save()
             canvas.clipPath(above)
             toRoutine(canvas)
-            rt.whales(canvas, clock, this, ink, paint)
+            rt.whales(canvas, t, this, ink, paint)
             canvas.restore()
 
-            // The sea: the played line, its top edge the water.
+            // The sea: the played line, its top edge the water, its bottom as deep as the water
+            // that has come in. Where none has, it is exactly the line.
+            val capL = (bottoms[0] - waterPx) / 2f
+            val capR = (bottoms[count - 1] - waterPx) / 2f
             seaPath.reset()
-            seaPath.moveTo(seaStart + cap, seaBottom)
-            seaPath.arcTo(seaStart, waterPx, seaStart + 2f * cap, seaBottom, 90f, 180f, false)
+            seaPath.moveTo(seaStart + capL, bottoms[0])
+            seaPath.arcTo(seaStart, waterPx, seaStart + 2f * capL, bottoms[0], 90f, 180f, false)
             for (i in 0 until count) {
                 val px = min(seaStart + i * step, seaEnd)
-                if (px < seaStart + cap || px > seaEnd - cap) continue
+                if (px < seaStart + capL || px > seaEnd - capR) continue
                 seaPath.lineTo(px, ys[i])
             }
-            seaPath.lineTo(seaEnd - cap, waterPx)
-            seaPath.arcTo(seaEnd - 2f * cap, waterPx, seaEnd, seaBottom, -90f, 180f, false)
+            seaPath.lineTo(seaEnd - capR, waterPx)
+            seaPath.arcTo(seaEnd - 2f * capR, waterPx, seaEnd, bottoms[count - 1], -90f, 180f, false)
+            for (i in count - 1 downTo 0) {
+                val px = min(seaStart + i * step, seaEnd)
+                if (px < seaStart + capL || px > seaEnd - capR) continue
+                seaPath.lineTo(px, bottoms[i])
+            }
             seaPath.close()
             canvas.drawPath(seaPath, ink.fill(paint, ink.track))
 
             // WhaleSong 1.5: faint ripples under the surface, so the deeper sea reads as water.
             // They have no motion of their own: each follows the surface's rise and fall (the
             // swell a whale pushes up, the ripples from its blow and dive), damped with depth.
+            // Only where the sea has come in, fading in and out with it.
             canvas.save()
             canvas.clipPath(seaPath)
             for (j in UNDER_DEPTHS_DP.indices) {
@@ -461,20 +571,45 @@ class WhaleSightings(
                 val damp = UNDER_DAMPING[j]
                 underPath.reset()
                 var started = false
+                var shown = 0f
                 for (i in 0 until count) {
                     val px = min(seaStart + i * step, seaEnd)
-                    if (px < seaStart + cap || px > seaEnd - cap) continue
+                    if (px < seaStart + fullCap || px > seaEnd - fullCap || fills[i] < 0.02f) {
+                        started = false
+                        continue
+                    }
                     val y = base + (ys[i] - waterPx) * damp
                     if (started) underPath.lineTo(px, y) else underPath.moveTo(px, y)
                     started = true
+                    shown += fills[i]
                 }
-                canvas.drawPath(underPath, ink.stroke(paint, ink.foam, UNDER_WIDTH_DP * d, UNDER_OPACITY[j]))
+                if (shown <= 0f) continue
+                // Faded along the line by how much sea there is.
+                ink.stroke(paint, ink.foam, UNDER_WIDTH_DP * d, UNDER_OPACITY[j])
+                if (fills[0] < 0.999f || fills[count - 1] < 0.999f) paint.shader = fillShader(seaStart, ink.foam)
+                canvas.drawPath(underPath, paint)
+                paint.shader = null
             }
             canvas.restore()
 
+            // A touch of white on the crest as the wave runs in.
+            val crest = waveAmp(seaDp)
+            if (crest > 0.01f) {
+                val f = seaStart + frontDp(seaDp) * d
+                underPath.reset()
+                var started = false
+                for (i in 0 until count) {
+                    val px = min(seaStart + i * step, seaEnd)
+                    if (px < f - 5f * d || px > f + 1.2f * d) continue
+                    if (started) underPath.lineTo(px, ys[i] + 0.25f * d) else underPath.moveTo(px, ys[i] + 0.25f * d)
+                    started = true
+                }
+                canvas.drawPath(underPath, ink.stroke(paint, ink.foam, 0.6f * d, 0.7f * crest))
+            }
+
             canvas.save()
             toRoutine(canvas)
-            rt.front(canvas, clock, this, ink, paint)
+            rt.front(canvas, t, this, ink, paint)
             canvas.restore()
 
             canvas.restore()
@@ -507,6 +642,22 @@ class WhaleSightings(
         const val MIN_SEA_DP = SEA_DP * 0.55f
         /** Seconds to fade out a sighting ended early. */
         const val FADE = 0.5f
+        // The tide, as tuned in art/sighting-tide-mockup.html.
+        /** Seconds for the incoming wave to cross the line, and before the routine starts. */
+        const val IN_DUR = 1.8f
+        const val LEAD = 0.8f
+        /** The wave's height, and how far behind its front the sea reaches full depth, dp. */
+        const val CREST_DP = 1.6f
+        const val FILL_BACK_DP = 18f
+        /** When (of the way across) the wave laps against the thumb end, and how hard, dp. */
+        const val LAP_AT = 0.82f
+        const val LAP_DP = 1f
+        /** The ebb starts this long before the routine ends, and takes this long, s. */
+        const val EBB_OVERLAP = 2.5f
+        const val OUT_DUR = 3.5f
+        /** The ebbing water's shelving edge, and the soft swell along it, dp. */
+        const val DRAIN_BACK_DP = 34f
+        const val BACKWASH_DP = 0.7f
         val NO_SONG = Any()
     }
 }
