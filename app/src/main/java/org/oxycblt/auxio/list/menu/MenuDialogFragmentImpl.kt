@@ -61,6 +61,13 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
     // Nothing to disable in song menus.
     override fun getDisabledItemIds(menu: Menu.ForSong) = setOf<Int>()
 
+    // WhaleSong: "Add to favorites" becomes "Remove from favorites" for a favorite song.
+    override fun adjustItem(item: MenuItem, menu: Menu.ForSong) {
+        if (item.itemId != R.id.action_favorite || !Favorites.isFavorite(menu.song)) return
+        item.setTitle(R.string.ws_lbl_favorite_remove)
+        item.setIcon(R.drawable.ic_favorite_24)
+    }
+
     override fun updateMenu(binding: DialogMenuBinding, menu: Menu.ForSong) {
         val context = requireContext()
         binding.menuCover.bind(menu.song)
@@ -81,6 +88,12 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
                 playbackModel.addToQueue(menu.song)
                 requireContext().showToast(R.string.lng_queue_added)
             }
+            R.id.action_favorite ->
+                requireContext()
+                    .showToast(
+                        if (Favorites.toggle(menu.song)) R.string.ws_lng_favorite_added
+                        else R.string.ws_lng_favorite_removed,
+                    )
             R.id.action_playlist_add -> musicModel.addToPlaylist(menu.song)
             R.id.action_artist_details -> detailModel.showArtist(menu.song)
             R.id.action_album_details -> detailModel.showAlbum(menu.song.album)

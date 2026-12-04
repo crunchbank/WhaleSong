@@ -41,6 +41,7 @@ import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.formatDurationMsPopup
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.whale.favorites.Favorites
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
@@ -164,14 +165,30 @@ class SongListFragment :
 
     private fun updateSongs(songs: List<Song>) {
         songAdapter.update(songs, homeModel.songInstructions.consume())
+        updateNoMusicIndicator(homeModel.empty.value, musicModel.indexingState.value)
     }
 
     private fun updateNoMusicIndicator(empty: Boolean, indexingState: IndexingState?) {
         val binding = requireBinding()
-        binding.homeRecycler.isInvisible = empty
-        binding.homeNoMusic.isInvisible = !empty
+        // WhaleSong: with favorites only on and none picked yet, say how to pick one.
+        val noFavorites =
+            !empty && Favorites.onlyFavoriteSongs.value && homeModel.songList.value.isEmpty()
+        binding.homeRecycler.isInvisible = empty || noFavorites
+        binding.homeNoMusic.isInvisible = !empty && !noFavorites
         binding.homeNoMusicAction.isVisible =
-            indexingState == null || (empty && indexingState is IndexingState.Completed)
+            !noFavorites &&
+                (indexingState == null || (empty && indexingState is IndexingState.Completed))
+        binding.homeNoMusicPlaceholder.apply {
+            setImageResource(
+                if (noFavorites) R.drawable.ic_favorite_border_48 else R.drawable.ic_song_48,
+            )
+            contentDescription =
+                getString(if (noFavorites) R.string.ws_lbl_favorite else R.string.lbl_songs)
+        }
+        binding.homeNoMusicMsg.text =
+            getString(
+                if (noFavorites) R.string.ws_lng_favorite_songs_empty else R.string.lng_empty_songs,
+            )
     }
 
     private fun updateSelection(selection: List<Music>) {

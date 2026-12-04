@@ -43,8 +43,8 @@ interface HomeGenerator {
 
     fun albums(): List<Album>
 
-    /** WhaleSong: the Albums tab switched between all albums and favorites only. */
-    fun favoritesOnlyChanged()
+    /** WhaleSong: the Albums or Songs tab ([type]) switched between all and favorites only. */
+    fun favoritesOnlyChanged(type: MusicType)
 
     fun artists(): List<Artist>
 
@@ -91,15 +91,19 @@ private class HomeGeneratorImpl(
         Favorites.addListener(favoritesListener)
     }
 
-    // WhaleSong: favorites only matter to the Albums tab while it shows only favorites.
+    // WhaleSong: favorites only matter to the Albums and Songs tabs while they show only
+    // favorites.
     private val favoritesListener = {
         if (Favorites.onlyFavorites.value) {
             invalidator.invalidateMusic(MusicType.ALBUMS, UpdateInstructions.Diff)
         }
+        if (Favorites.onlyFavoriteSongs.value) {
+            invalidator.invalidateMusic(MusicType.SONGS, UpdateInstructions.Diff)
+        }
     }
 
-    override fun favoritesOnlyChanged() {
-        invalidator.invalidateMusic(MusicType.ALBUMS, UpdateInstructions.Replace(0))
+    override fun favoritesOnlyChanged(type: MusicType) {
+        invalidator.invalidateMusic(type, UpdateInstructions.Replace(0))
     }
 
     override fun onTabsChanged() {
@@ -168,7 +172,13 @@ private class HomeGeneratorImpl(
     override fun empty() = musicRepository.library?.empty() ?: true
 
     override fun songs() =
-        musicRepository.library?.let { listSettings.songSort.songs(it.songs) } ?: emptyList()
+        musicRepository.library?.let { library ->
+            // WhaleSong: the Songs tab can show only favorites.
+            val songs =
+                if (Favorites.onlyFavoriteSongs.value) library.songs.filter(Favorites::isFavorite)
+                else library.songs
+            listSettings.songSort.songs(songs)
+        } ?: emptyList()
 
     override fun albums() =
         musicRepository.library?.let { library ->

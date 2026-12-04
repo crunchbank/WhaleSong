@@ -221,10 +221,14 @@ constructor(
      *
      * @param sort The [Sort] to apply.
      */
-    /** WhaleSong: switches the Albums tab between all albums and favorites only. */
-    fun toggleFavoritesOnly(context: Context) {
-        Favorites.toggleOnlyFavorites(context)
-        homeGenerator.favoritesOnlyChanged()
+    /** WhaleSong: switches the Albums or Songs tab between all and favorites only. */
+    fun toggleFavoritesOnly(context: Context, type: MusicType) {
+        when (type) {
+            MusicType.ALBUMS -> Favorites.toggleOnlyFavorites(context)
+            MusicType.SONGS -> Favorites.toggleOnlyFavoriteSongs(context)
+            else -> return
+        }
+        homeGenerator.favoritesOnlyChanged(type)
     }
 
     fun applyArtistSort(sort: Sort) {

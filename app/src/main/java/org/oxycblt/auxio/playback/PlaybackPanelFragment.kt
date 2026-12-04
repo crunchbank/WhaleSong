@@ -431,6 +431,8 @@ class PlaybackPanelFragment :
         val context = requireContext()
         L.d("Updating song display: $song")
         binding.playbackSong.text = song.name.resolve(context)
+        // WhaleSong: the heart beside the title.
+        binding.playbackFavorite.song = song
         binding.playbackArtist.text = song.artists.resolveNames(context)
         binding.playbackAlbum?.text = song.album.name.resolve(context)
         binding.playbackSeekBar?.durationDs = song.durationMs.msToDs()

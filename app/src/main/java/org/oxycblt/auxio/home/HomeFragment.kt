@@ -190,6 +190,7 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             collectImmediately(CoverGrid.state(requireContext(), type)) { updateCoverButton() }
         }
         collectImmediately(Favorites.onlyFavorites) { updateFavoritesButton() }
+        collectImmediately(Favorites.onlyFavoriteSongs) { updateFavoritesButton() }
         collect(detailModel.toShow.flow, ::handleShow)
         collect(listModel.menu.flow, ::handleMenu)
         collectImmediately(listModel.selected, ::updateSelection)
@@ -222,7 +223,7 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
                 true
             }
             R.id.action_favorites_only -> {
-                homeModel.toggleFavoritesOnly(requireContext())
+                homeModel.toggleFavoritesOnly(requireContext(), homeModel.currentTabType.value)
                 true
             }
             R.id.action_unplayed -> {
@@ -330,18 +331,29 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         TooltipCompat.setTooltipText(button, button.contentDescription)
     }
 
-    /** WhaleSong: on the Albums tab, a heart switches between all albums and favorites only. */
+    /**
+     * WhaleSong: on the Albums and Songs tabs, a heart switches between everything and favorites
+     * only.
+     */
     private fun updateFavoritesButton() {
         val button =
             requireBinding().homeNormalToolbar.getMenuButton(R.id.action_favorites_only) ?: return
-        button.isVisible = homeModel.currentTabType.value == MusicType.ALBUMS
+        val type = homeModel.currentTabType.value
+        button.isVisible = type == MusicType.ALBUMS || type == MusicType.SONGS
         if (!button.isVisible) return
-        val only = Favorites.onlyFavorites.value
+        val songs = type == MusicType.SONGS
+        val only = if (songs) Favorites.onlyFavoriteSongs.value else Favorites.onlyFavorites.value
         HeartButton.update(
             requireContext(),
             button,
             only,
-            getString(if (only) R.string.ws_lbl_favorites_all else R.string.ws_lbl_favorites_only),
+            getString(
+                when {
+                    !only -> R.string.ws_lbl_favorites_only
+                    songs -> R.string.ws_lbl_favorites_all_songs
+                    else -> R.string.ws_lbl_favorites_all
+                },
+            ),
         )
     }
 

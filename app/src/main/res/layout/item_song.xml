@@ -25,7 +25,7 @@
         android:layout_marginEnd="@dimen/spacing_mid_medium"
         android:textColor="@color/sel_selectable_text_primary"
         app:layout_constraintBottom_toTopOf="@+id/song_info"
-        app:layout_constraintEnd_toStartOf="@+id/song_menu"
+        app:layout_constraintEnd_toStartOf="@+id/song_favorite"
         app:layout_constraintStart_toEndOf="@+id/song_album_cover"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintVertical_chainStyle="packed"
@@ -38,10 +38,21 @@
         android:layout_height="wrap_content"
         android:layout_marginEnd="@dimen/spacing_mid_medium"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@+id/song_menu"
+        app:layout_constraintEnd_toStartOf="@+id/song_favorite"
         app:layout_constraintStart_toEndOf="@+id/song_album_cover"
         app:layout_constraintTop_toBottomOf="@+id/song_name"
         tools:text="Info" />
+
+    <!-- WhaleSong: one tap adds the song to the favorites, or takes it out. -->
+    <org.oxycblt.auxio.whale.favorites.FavoriteSongButton
+        android:id="@+id/song_favorite"
+        style="@style/Widget.Auxio.Button.Icon.Small"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:icon="@drawable/ic_favorite_border_24"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/song_menu"
+        app:layout_constraintTop_toTopOf="parent" />
 
     <org.oxycblt.auxio.ui.RippleFixMaterialButton
         android:id="@+id/song_menu"

@@ -33,18 +33,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.oxycblt.auxio.R
 import org.oxycblt.musikr.Album
+import org.oxycblt.musikr.Song
 import timber.log.Timber as L
 
 /**
- * The user's favorite albums, keyed by each album's [org.oxycblt.musikr.Music.UID] (the identity
- * playlists use, which survives rescans and moving the files), kept in memory and saved to a small
- * private database. Nothing is written to the music files. [FavoritesBackup] keeps a copy in the
- * Music folder so favorites survive reinstalling WhaleSong.
+ * The user's favorite albums and songs, keyed by each one's [org.oxycblt.musikr.Music.UID] (the
+ * identity playlists use, which survives rescans and moving the files), kept in memory and saved to
+ * a small private database. Nothing is written to the music files. [FavoritesBackup] keeps a copy
+ * in the Music folder so favorites survive reinstalling WhaleSong.
  *
- * Also holds the Albums tab's "favorites only" filter.
+ * Also holds the Albums and Songs tabs' "favorites only" filters.
  */
 object Favorites {
     private val uids: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val songUids: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val writer = Executors.newSingleThreadExecutor { Thread(it, "WhaleSongFavorites") }
     private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
@@ -52,7 +54,7 @@ object Favorites {
 
     private val _changes = MutableStateFlow(0L)
 
-    /** Changes whenever an album is added or removed, or the saved favorites finish loading. */
+    /** Changes whenever a favorite is added or removed, or the saved favorites finish loading. */
     val changes: StateFlow<Long> = _changes
 
     @Volatile
@@ -60,18 +62,21 @@ object Favorites {
         private set
 
     private val onlyState = MutableStateFlow(false)
+    private val onlySongsState = MutableStateFlow(false)
 
     fun init(context: Context) {
         if (store != null) return
         val s = Store(context.applicationContext)
         store = s
-        onlyState.value =
-            PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
-                .getBoolean(context.getString(R.string.ws_key_favorites_only), false)
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+        onlyState.value = prefs.getBoolean(context.getString(R.string.ws_key_favorites_only), false)
+        onlySongsState.value =
+            prefs.getBoolean(context.getString(R.string.ws_key_favorite_songs_only), false)
         writer.execute {
             try {
-                uids += s.readAll()
-                L.d("Loaded ${uids.size} favorite albums")
+                uids += s.readAll(ALBUMS)
+                songUids += s.readAll(SONGS)
+                L.d("Loaded ${uids.size} favorite albums and ${songUids.size} favorite songs")
             } catch (e: Exception) {
                 L.e("Can't load favorites: $e")
             }
@@ -85,7 +90,8 @@ object Favorites {
     /** Every favorite album's UID, including albums not in the library right now. */
     fun all(): Set<String> = uids.toSet()
 
-    fun set(album: Album, favorite: Boolean) = setUids(listOf(album.uid.toString()), favorite)
+    fun set(album: Album, favorite: Boolean) =
+        setUids(uids, ALBUMS, listOf(album.uid.toString()), favorite)
 
     fun toggle(album: Album): Boolean {
         val now = !isFavorite(album)
@@ -93,16 +99,39 @@ object Favorites {
         return now
     }
 
-    /** Adds favorites restored from a backup. */
-    internal fun restore(restored: Collection<String>) = setUids(restored, true)
+    /** Adds favorite albums restored from a backup. */
+    internal fun restore(restored: Collection<String>) = setUids(uids, ALBUMS, restored, true)
 
-    private fun setUids(changes: Collection<String>, favorite: Boolean) {
-        val changed = changes.filter { if (favorite) uids.add(it) else uids.remove(it) }
+    fun isFavorite(song: Song) = song.uid.toString() in songUids
+
+    /** Every favorite song's UID, including songs not in the library right now. */
+    fun allSongs(): Set<String> = songUids.toSet()
+
+    fun set(song: Song, favorite: Boolean) =
+        setUids(songUids, SONGS, listOf(song.uid.toString()), favorite)
+
+    fun toggle(song: Song): Boolean {
+        val now = !isFavorite(song)
+        set(song, now)
+        return now
+    }
+
+    /** Adds favorite songs restored from a backup. */
+    internal fun restoreSongs(restored: Collection<String>) =
+        setUids(songUids, SONGS, restored, true)
+
+    private fun setUids(
+        set: MutableSet<String>,
+        table: String,
+        changes: Collection<String>,
+        favorite: Boolean,
+    ) {
+        val changed = changes.filter { if (favorite) set.add(it) else set.remove(it) }
         if (changed.isEmpty()) return
         changed()
         writer.execute {
             try {
-                store?.write(changed, favorite)
+                store?.write(table, changed, favorite)
             } catch (e: Exception) {
                 L.e("Can't save favorites: $e")
             }
@@ -134,23 +163,44 @@ object Favorites {
         }
     }
 
+    /** Whether the Songs tab shows only favorites. */
+    val onlyFavoriteSongs: StateFlow<Boolean>
+        get() = onlySongsState
+
+    fun toggleOnlyFavoriteSongs(context: Context) {
+        onlySongsState.value = !onlySongsState.value
+        PreferenceManager.getDefaultSharedPreferences(context.applicationContext).edit {
+            putBoolean(context.getString(R.string.ws_key_favorite_songs_only), onlySongsState.value)
+        }
+    }
+
+    private const val ALBUMS = "albums"
+    private const val SONGS = "songs"
+
+    /** Version 1 held albums only; version 2 (WhaleSong 1.7) adds songs. */
     private class Store(context: Context) :
-        SQLiteOpenHelper(context, "whalesong_favorites.db", null, 1) {
+        SQLiteOpenHelper(context, "whalesong_favorites.db", null, 2) {
         override fun onCreate(db: SQLiteDatabase) {
-            db.execSQL("CREATE TABLE albums (uid TEXT PRIMARY KEY, added INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE $ALBUMS (uid TEXT PRIMARY KEY, added INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE $SONGS (uid TEXT PRIMARY KEY, added INTEGER NOT NULL)")
         }
 
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            if (oldVersion < 2) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS $SONGS (uid TEXT PRIMARY KEY, added INTEGER NOT NULL)",
+                )
+            }
+        }
 
-        fun readAll(): Set<String> =
-            readableDatabase.query("albums", arrayOf("uid"), null, null, null, null, null).use { c
-                ->
+        fun readAll(table: String): Set<String> =
+            readableDatabase.query(table, arrayOf("uid"), null, null, null, null, null).use { c ->
                 val out = HashSet<String>(c.count)
                 while (c.moveToNext()) out += c.getString(0)
                 out
             }
 
-        fun write(changed: Collection<String>, favorite: Boolean) {
+        fun write(table: String, changed: Collection<String>, favorite: Boolean) {
             val db = writableDatabase
             db.beginTransaction()
             try {
@@ -158,11 +208,11 @@ object Favorites {
                 for (uid in changed) {
                     if (favorite) {
                         db.execSQL(
-                            "INSERT OR IGNORE INTO albums (uid, added) VALUES (?, ?)",
+                            "INSERT OR IGNORE INTO $table (uid, added) VALUES (?, ?)",
                             arrayOf<Any>(uid, now),
                         )
                     } else {
-                        db.delete("albums", "uid = ?", arrayOf(uid))
+                        db.delete(table, "uid = ?", arrayOf(uid))
                     }
                 }
                 db.setTransactionSuccessful()

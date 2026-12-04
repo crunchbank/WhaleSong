@@ -61,6 +61,8 @@ class SongViewHolder private constructor(private val binding: ItemSongBinding) :
         listener.bind(song, this, menuButton = binding.songMenu)
         binding.songAlbumCover.bind(song)
         binding.songName.text = song.name.resolve(binding.context)
+        // WhaleSong: the heart that adds the song to the favorites.
+        binding.songFavorite.song = song
         binding.songInfo.text = song.artists.resolveNames(binding.context)
     }
 

@@ -179,6 +179,8 @@ private class ArtistSongViewHolder private constructor(private val binding: Item
         listener.bind(song, this, menuButton = binding.songMenu)
         binding.songAlbumCover.bind(song)
         binding.songName.text = song.name.resolve(binding.context)
+        // WhaleSong: the heart that adds the song to the favorites.
+        binding.songFavorite.song = song
         binding.songInfo.text = song.album.name.resolve(binding.context)
     }
 

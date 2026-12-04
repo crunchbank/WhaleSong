@@ -12,7 +12,7 @@
     <string name="ws_lng_unplayed_empty">You have listened to every song.</string>
     <string name="ws_set_key_backup_playlists" translatable="false">ws_auto_backup_playlists</string>
     <string name="ws_set_backup_playlists">Back up playlists and favorites</string>
-    <string name="ws_set_backup_playlists_desc">Keep a copy of each playlist, and of your favorite albums, as .m3u files in the Music folder</string>
+    <string name="ws_set_backup_playlists_desc">Keep a copy of each playlist, and of your favorite albums and songs, as .m3u files in the Music folder</string>
     <string name="ws_set_key_streaming_mode" translatable="false">ws_streaming_mode</string>
     <string name="ws_set_key_streaming_target" translatable="false">ws_streaming_mode_target</string>
     <string name="ws_set_streaming_mode">Streaming mode</string>
@@ -71,5 +71,10 @@
     <string name="ws_lbl_favorites_all">Show all albums</string>
     <string name="ws_lng_favorite_added">Added to favorites</string>
     <string name="ws_lng_favorite_removed">Removed from favorites</string>
+    <!-- Favorite songs -->
+    <string name="ws_key_favorite_songs_only" translatable="false">ws_favorite_songs_only</string>
+    <string name="ws_key_favorite_songs_backup_checked" translatable="false">ws_favorite_songs_backup_checked</string>
+    <string name="ws_lbl_favorites_all_songs">Show all songs</string>
+    <string name="ws_lng_favorite_songs_empty">No favorite songs yet. Tap the heart beside a song, or beside its title on Now Playing.</string>
     <string name="ws_lng_favorites_empty">No favorite albums yet. Tap the heart on an album\'s page, or choose Add to favorites from its menu.</string>
 </resources>

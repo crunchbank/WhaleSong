@@ -43,7 +43,7 @@
         android:layout_marginEnd="@dimen/spacing_mid_medium"
         android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="@+id/playback_pager"
-        app:layout_constraintEnd_toStartOf="@+id/playback_more"
+        app:layout_constraintEnd_toStartOf="@+id/playback_favorite"
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toEndOf="@+id/playback_pager"
         app:layout_constraintTop_toTopOf="@+id/playback_pager"
@@ -74,6 +74,18 @@
             tools:text="Album Name" />
 
     </LinearLayout>
+
+    <!-- WhaleSong: one tap adds the playing song to the favorites, or takes it out. -->
+    <org.oxycblt.auxio.whale.favorites.FavoriteSongButton
+        android:id="@+id/playback_favorite"
+        style="@style/Widget.Auxio.Button.Playback.More"
+        app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Small"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:icon="@drawable/ic_favorite_border_24"
+        app:layout_constraintBottom_toBottomOf="@+id/playback_info_container"
+        app:layout_constraintEnd_toStartOf="@+id/playback_more"
+        app:layout_constraintTop_toTopOf="@+id/playback_info_container" />
 
     <org.oxycblt.auxio.ui.RippleFixMaterialButton
         android:id="@+id/playback_more"

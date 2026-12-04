@@ -241,6 +241,8 @@ private class AlbumSongViewHolder private constructor(private val binding: ItemA
         }
 
         binding.songName.text = song.name.resolve(binding.context)
+        // WhaleSong: the heart that adds the song to the favorites.
+        binding.songFavorite.song = song
         // Show duration, and include featured artists when they differ from the album artists.
         val duration = song.durationMs.formatDurationMs(false)
         val albumArtists = song.album.artists
