@@ -38,7 +38,7 @@
     <string name="ws_set_whale_sightings_desc">Now and then a humpback whale surfaces in the played part of the Now Playing progress line</string>
     <string name="ws_set_key_lockscreen_breach" translatable="false">ws_lockscreen_breach</string>
     <string name="ws_set_lockscreen_breach">Whale on the lock screen</string>
-    <string name="ws_set_lockscreen_breach_desc">While music plays and the lock screen is on, the player shows a humpback breaching in slow motion instead of the cover, under a sky for the time of day</string>
+    <string name="ws_set_lockscreen_breach_desc">On the lock screen, the player shows a breaching humpback or leaping dolphins instead of the cover, a different picture for each song, under a sky for the time of day</string>
     <!-- Set once WhaleSong has asked for the notification permission, so it asks only once. -->
     <string name="ws_key_asked_notifications" translatable="false">ws_asked_notifications</string>
     <!-- Easter egg: tap "Now playing" seven times for a button that summons a whale. -->

@@ -636,7 +636,7 @@ internal class BreachRoutine : Routine() {
     private val depth = 34f
     private val v0 = sqrt(2f * g * (depth + 13f * 1.65f))
     internal val start = 1.6f
-    private val atTop = start + v0 / g
+    internal val atTop = start + v0 / g
     internal val cross = start + (v0 - sqrt(v0 * v0 - 2f * g * depth)) / g
     internal val land = start + (v0 + sqrt(v0 * v0 - 2f * g * depth)) / g
     internal val vx = 32f
@@ -684,6 +684,9 @@ internal class BreachRoutine : Routine() {
     }
 
     private fun bodyMatrix(s: State, chain: Chain) = chain.reset().translate(s.cx, s.cy).rotate(s.angle).scale(SIZE)
+
+    /** Where the whale's middle is across the sea at [t]: for framing a still of it. */
+    internal fun centreX(t: Float): Float = stateAt(t, State()).cx
 
     // Spray, mist and foam, all fixed when the sighting starts.
     private class Drop(val at: Float, val x: Float, val vx: Float, val vy: Float, val size: Float) {

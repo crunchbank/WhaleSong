@@ -1,0 +1,743 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 crunchbank (WhaleSong). Licensed under the GNU General Public License,
+  version 3 or (at your option) any later version.
+
+  Mockup: a library of still lock screen pictures, one per song, in place of the cover art on the
+  lock screen media player: humpbacks mid-breach and dolphins mid-leap, under a sky for the time of
+  day. Each song change moves on to the next picture. The humpback, its roll, flippers, spray and
+  ripples are the breach from art/lockscreen-breach-mockup.html, copied unchanged and frozen at
+  chosen moments; the dolphins are new.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lock screen whales</title>
+<style>
+  :root { --bg: #f3f2f7; --text: #1b1b21; --sub: #5d5a66; --panel: #ffffff; --rule: #e2e0ea; --accent: #2f5ea8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121318; --text: #e4e1e9; --sub: #a9a8b3; --panel: #1b1c22; --rule: #2a2b31; --accent: #a8c7fa; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 Inter, system-ui, -apple-system, sans-serif; }
+  main { display: flex; flex-wrap: wrap; gap: 24px; padding: 20px 16px; justify-content: center; align-items: flex-start; max-width: 1180px; margin: 0 auto; }
+  .phone { width: 360px; height: 640px; border-radius: 44px; padding: 14px; flex: none;
+           background: linear-gradient(170deg, #263a5c 0%, #1a2238 55%, #0f1424 100%); position: relative; overflow: hidden;
+           box-shadow: 0 0 0 10px #0b0c10, 0 12px 40px rgba(0,0,0,.35); color: #fff; }
+  .status { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 14px; opacity: .9; }
+  .clock { font-size: 76px; font-weight: 300; line-height: 1; margin: 34px 10px 6px; letter-spacing: -1px; }
+  .date { font-size: 15px; margin: 0 12px 18px; opacity: .9; }
+  .card { position: relative; width: 332px; height: 154px; border-radius: 28px; overflow: hidden; margin: 0 auto; background: #000; }
+  .card canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 200ms linear; }
+  .scrim { position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, rgba(10,12,20,.72) 0%, rgba(10,12,20,.38) 55%, rgba(10,12,20,.30) 100%); }
+  .ui { position: absolute; inset: 0; padding: 14px 16px; z-index: 3; }
+  .chip { position: absolute; right: 14px; top: 14px; background: #e4e8ff; color: #1b2140; border-radius: 14px; font-size: 12px; padding: 4px 10px; }
+  .play { position: absolute; left: 16px; top: 16px; width: 0; height: 0; border-left: 12px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; opacity: .9; }
+  .title { position: absolute; left: 22px; top: 56px; font-size: 16px; font-weight: 500; text-shadow: 0 1px 3px rgba(0,0,0,.4); max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .artist { position: absolute; left: 22px; top: 78px; font-size: 13px; opacity: .85; }
+  .pause { position: absolute; right: 22px; top: 58px; width: 56px; height: 40px; border-radius: 14px; background: #e4e8ff; display: grid; place-items: center; }
+  .pause::before, .pause::after { content: ""; width: 4px; height: 14px; background: #1b2140; border-radius: 1px; position: absolute; }
+  .pause::before { margin-left: -9px; } .pause::after { margin-left: 9px; }
+  .seek { position: absolute; left: 16px; right: 48px; bottom: 22px; height: 2px; background: rgba(255,255,255,.35); border-radius: 1px; }
+  .seek i { position: absolute; left: 0; top: -1px; height: 4px; width: 38%; background: #fff; border-radius: 2px; }
+  .skip { position: absolute; right: 18px; bottom: 14px; font-size: 15px; opacity: .9; cursor: pointer; }
+  .note { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font-size: 13px; opacity: .8; padding: 0 24px; }
+  .side { flex: 1 1 520px; min-width: 0; }
+  .controls { background: var(--panel); border-radius: 20px; padding: 16px 18px; }
+  .controls h1 { font-size: 18px; margin: 0 0 6px; }
+  .controls p { color: var(--sub); font-size: 13.5px; margin: 0 0 10px; }
+  label { display: block; margin: 12px 0 0; font-size: 14px; }
+  label span { display: flex; justify-content: space-between; }
+  label b { font-weight: 500; color: var(--sub); }
+  input[type=range] { width: 100%; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  button.seg { border: 1px solid var(--rule); background: transparent; color: var(--text); padding: 6px 12px; border-radius: 18px; font: inherit; font-size: 14px; cursor: pointer; }
+  button.seg[aria-pressed="true"], button.primary { background: var(--accent); color: var(--bg); border-color: transparent; }
+  .grid { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .tile { cursor: pointer; }
+  .tile canvas { width: 100%; aspect-ratio: 2.156; border-radius: 14px; display: block; outline: 3px solid transparent; outline-offset: 2px; }
+  .tile.on canvas { outline-color: var(--accent); }
+  .tile div { font-size: 13px; color: var(--sub); margin-top: 4px; }
+  .tile div b { color: var(--text); font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <div class="phone">
+    <div class="status"><span id="st">12:00</span><span>▲ ● 100%</span></div>
+    <div class="clock" id="clk">12:00</div>
+    <div class="date">Fri, Dec 4</div>
+    <div class="card" id="card">
+      <canvas id="a"></canvas><canvas id="b" style="opacity:0"></canvas>
+      <div class="scrim"></div>
+      <div class="ui">
+        <div class="play"></div><div class="chip">This phone</div>
+        <div class="title" id="song">Second Movement: Breach</div><div class="artist" id="artist">Lumen Tide</div>
+        <div class="pause"></div><div class="seek"><i></i></div><div class="skip" id="skip" title="Next song">⏭</div>
+      </div>
+    </div>
+    <div class="note">Mock lock screen. Android draws the card; WhaleSong sends one still picture per song.</div>
+  </div>
+
+  <div class="side">
+    <div class="controls">
+      <h1>Lock screen whales</h1>
+      <p>One still picture per song, in place of the cover, only on the lock screen. Each new song
+         moves on to the next picture in the library. The sky follows the phone's clock.</p>
+      <div class="row">
+        <button class="seg primary" id="next">Next song</button>
+        <button class="seg" id="devtime" aria-pressed="true">Use this device's time</button>
+      </div>
+      <label><span>Time of day<b id="v-hour"></b></span><input id="hour" type="range" min="0" max="23.75" step="0.25" value="21"></label>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+</main>
+<script>
+"use strict";
+const BODY_D = "M25.2,0.5 Q25.2,-0.9 23.6,-1.4 Q22.9,-1.6 22.2,-1.8 Q21.23,-1.62 20.45,-2.23 Q19.48,-2.05 18.7,-2.65 Q17.73,-2.47 16.95,-3.08 Q15.98,-2.9 15.2,-3.5 Q13.6,-4.7 11.6,-4.6 C6,-5.6 -1,-6.4 -6,-6.3 Q-8.6,-6.3 -10,-7.0 Q-11.2,-8.4 -12.4,-8.3 Q-12.7,-7.4 -13.8,-6.4 Q-14.38,-5.88 -15.14,-5.76 Q-15.72,-5.24 -16.48,-5.12 Q-17.06,-4.6 -17.82,-4.48 Q-18.4,-3.96 -19.16,-3.84 Q-19.74,-3.32 -20.5,-3.2 C-22.2,-2.4 -23.6,-1.5 -25,-1.0 C-28.5,-1.3 -32,-0.9 -35.2,0.9 Q-31.5,1.3 -25,0.9 C-18,2.0 -12,3.6 -6,5.0 C0,6.7 6.5,7.0 10.5,6.0 C15,4.9 20.5,3.2 23.6,2.2 Q25.6,1.6 25.2,0.5 Z";
+const BODY = new Path2D(BODY_D);
+const FLIPPER = new Path2D("M13.6,2.6 C11,5.6 6.5,9.2 0.8,11.6 Q-0.42,11.58 -1.33,12.4 Q-2.56,12.38 -3.47,13.2 Q-4.69,13.18 -5.6,14 Q-6.6,14.3 -5.6,13.0 C-2,10.2 2.5,7.6 8.2,4.2 Z");
+const MOUTH = new Path2D("M25.1,0.9 Q19,1.4 12.8,2.6");
+const PLEATS = new Path2D("M22.4,2.2 Q11,6.4 -4,5.0 M20.6,3.0 Q10,6.8 -1.5,5.7 M18.6,3.8 Q9,7.1 1.5,6.3");
+const FLIP_ROOT = {x: 12.4, y: 3.2};   // body units: where the flipper joins, about which it swings
+const BEND_AT = -15;                   // body units: the tail flexes about here
+// The app icon's fluke, in icon units: root of the stock at y 62, notch at (54, 44.2), tips at y 30.
+// As the whale rolls, its tail rolls too: side-on it is the edge-on blade of the body outline; a
+// quarter of the way round it is seen flat, both blades spread across the line of the body.
+const FLUKE_D = "M48.9,84 C49.94,73 51.22,62.5 51.56,56.2 C47.5,53.6 40.31,50.9 35.67,46.6 C31.73,42.9 29.64,37.6 29.52,30.2 Q31.96,33.6 34.98,35 Q36.54,35.02 37.57,36.03 Q39.13,36.05 40.16,37.07 Q41.72,37.08 42.75,38.1 Q44.31,38.12 45.34,39.13 Q46.9,39.15 47.93,40.17 Q49.49,40.18 50.52,41.2 C52.14,41.9 53.3,43 54,44.2 C54.7,43 55.86,41.9 57.48,41.2 Q58.51,40.18 60.07,40.17 Q61.1,39.15 62.66,39.13 Q63.69,38.12 65.25,38.1 Q66.28,37.08 67.84,37.07 Q68.87,36.05 70.43,36.03 Q71.46,35.02 73.02,35 Q76.04,33.6 78.48,30.2 C78.36,37.6 76.27,42.9 72.33,46.6 C67.69,50.9 60.5,53.6 56.44,56.2 C56.78,62.5 58.06,73 59.1,84 Z";
+const PED_X = -25;            // body units: the peduncle, where the fluke joins
+const FLUKE_K = 0.36;         // body units per icon unit
+const FLUKE_ROOT = 62, ROOT_OVERLAP = 3;
+const FLASH_FROM = 0.32, FLASH_FULL = 0.45;   // spread at which the flat fluke appears / takes over
+const flatFlukes = new Map();
+// The flat fluke at a given spread (1 = fully sideways), laid along the body axis pointing back
+// from the peduncle. Only the blades spread; the stock always matches the body's tail stock.
+function flatFluke(spread) {
+  const key = Math.round(spread * 100);
+  if (flatFlukes.has(key)) return flatFlukes.get(key);
+  const sx = key / 100, stock = 1.9 / (5.5 * FLUKE_K);
+  const w = iy => lerp(sx, stock, smoother((iy - 48) / 9));
+  const d = FLUKE_D.replace(/(-?[\d.]+),(-?[\d.]+)/g, (q, ix, iy) =>
+    (PED_X + (+iy - FLUKE_ROOT) * FLUKE_K).toFixed(2) + "," + ((+ix - 54) * w(+iy) * FLUKE_K).toFixed(2));
+  const p = new Path2D(d); flatFlukes.set(key, p); return p;
+}
+
+const THEMES = {
+  dark:  {bg:"#111318", track:"#a8c7fa", inactive:"#44474e", flip:"#e3ecff", far:"#86a6dc", line:"#0b2a57", spray:"#dbe7ff", foam:"#eef4ff", text:"#c4c6d0"},
+  light: {bg:"#f8f9ff", track:"#2f5ea8", inactive:"#d7dbe6", flip:"#cfe0ff", far:"#24497f", line:"#f8f9ff", spray:"#5c86c9", foam:"#9fbbe6", text:"#43474e"},
+};
+
+// The bar, in dp, with a lot of headroom above it: the whale towers over it.
+// WhaleSong lock screen: the same scene, with the sea running far past both edges of the picture.
+const W = 200, H = 108, CY = 90, LEFT = -80, THUMB = 330, GAP = 6;
+const SEA_END = 300;
+const WATER = CY - 2;
+const EXIT_AT = 44;     // where it breaks the surface; the run-up starts well behind, under water
+
+const DEFAULTS = {
+  ripple: 1.0, speed: 0.75, reach: 1.0, bulge: 1.65, size: 1.5,
+  forward: 1.0,  // how fast it is travelling forward as it leaves the water
+  leap: 1.65,    // how far out of the water it gets
+  air: 1.0,      // hang time: above 1 is floatier, below snappier
+  fling: 1.0,    // how wide the flippers go
+  bend: 1.0,     // how much the body flexes: the tail's kick and curl
+  splash: 1.0,   // the landing's spray, mist and foam
+};
+const KNOBS = [
+  ["forward","Forward speed",   0, 2, 0.05],
+  ["leap",   "Leap height",     0.4, 1.8, 0.05],
+  ["air",    "Hang time",       0.6, 1.8, 0.05],
+  ["fling",  "Flippers flung out", 0, 1.3, 0.05],
+  ["bend",   "Body flex",       0, 2, 0.05],
+  ["splash", "Splash",          0, 2, 0.05],
+  ["size",   "Whale size",      0.6, 1.8, 0.05],
+  ["ripple", "Ripple strength", 0, 2.5, 0.05],
+  ["speed",  "Ripple speed",    0.3, 2.5, 0.05],
+  ["reach",  "Ripple reach",    0.3, 3, 0.05],
+  ["bulge",  "Water welling up first", 0, 2.5, 0.05],
+];
+const P = Object.assign({}, DEFAULTS);
+
+const ease = v => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c); };
+const smoother = v => { const c = Math.min(1, Math.max(0, v)); return c * c * c * (c * (c * 6 - 15) + 10); };
+const lerp = (a, b, k) => a + (b - a) * k;
+const bump = v => v <= 0 || v >= 1 ? 0 : v < 0.5 ? smoother(2 * v) : smoother(2 - 2 * v);
+const deg = 180 / Math.PI;
+
+// --- The leap: a projectile -----------------------------------------------------------------------
+// The whale's middle flies a parabola: launched from deep below so that it crosses the surface at
+// full speed. Everything else (its pitch, the flex of its tail, its flippers) is timed off that
+// flight, so changing the leap or the hang time keeps every beat in step.
+function flight() {
+  const s = P.size / 1.5;
+  const g = 48 / (P.air * P.air);                       // dp/s²
+  const depth = 34 * s;                                  // where the run-up starts
+  const apex = 13 * P.leap * s;                          // the middle's height above water at the top
+  const v0 = Math.sqrt(2 * g * (depth + apex));
+  const start = 1.6;                                     // when the run-up begins
+  const up = v0 / g;
+  const atTop = start + up;
+  const cross = start + (v0 - Math.sqrt(v0 * v0 - 2 * g * depth)) / g;   // breaks the surface
+  const land = start + (v0 + Math.sqrt(v0 * v0 - 2 * g * depth)) / g;    // middle back at the water
+  // It charges in fast from behind and keeps going: a breach is momentum, not a hop on the spot.
+  const vx = 32 * P.forward * s / P.air;
+  const X0 = EXIT_AT - vx * (cross - start);
+  return {g, depth, apex, v0, start, up, atTop, cross, land, vx, X0};
+}
+let F = flight();
+let EXIT_X = 0;   // where it breaks the surface, worked out from the flight
+
+// The roll: 0 belly down, 1 on its back. It turns over in the air, about its own long axis.
+const rollAt = t => smoother((t - (F.cross + 0.05)) / (F.land - F.cross - 0.05));
+
+function bodyAt(t) {
+  const f = F;
+  const a = Math.max(0, t - f.start);
+  let cy = WATER + f.depth - f.v0 * a + 0.5 * f.g * a * a;
+  if (t > f.land) {                                     // under again: the water slows it hard
+    const u = t - f.land, vLand = f.v0 - f.g * (f.land - f.start);
+    cy = WATER - vLand * 0.9 * (1 - Math.exp(-u * 1.2)) / 1.2 + 10 * u * u;
+  }
+  // Forward all the way: fast through the run-up and the flight, carried on under the water.
+  const flown = Math.min(a, f.land - f.start), after = Math.max(0, t - f.land);
+  const cx = f.X0 + f.vx * flown + f.vx * (1 - Math.exp(-after * 1.8)) / 1.8;
+  // Pitch: steeply nose up as it charges out, then over forwards the way it is going.
+  const over = smoother((t - (f.cross - 0.1)) / (f.land - f.cross + 0.25));
+  const angle = lerp(-66, 14, over) + 6 * smoother((t - f.land) / 0.8);
+  // Swimming hard on the run-up: strong, quick tail beats, then one big kick as it leaves the
+  // water; straight at the top; the tail swings up behind it as it comes down.
+  const beats = 12 * Math.sin((t - f.start) * 2 * Math.PI / 0.42) * smoother((t - f.start) / 0.3) * (1 - smoother((t - f.cross + 0.25) / 0.3));
+  const kick = 18 * bump((t - (f.cross - 0.3)) / 0.8);
+  const curl = -16 * smoother((t - f.atTop) / (f.land - f.atTop + 0.3));
+  const bend = P.bend * (beats + kick + curl);
+  const r = rollAt(t);
+  // The flippers are fixed to the body and roll with it (see flipperView). Out of the water they
+  // are flung out sideways, wide like wings, and splayed a little forward; as it lands they fold
+  // back flat against its flanks.
+  const fling = P.fling * smoother((t - (f.cross - 0.05)) / 0.5);
+  const tuck = smoother((t - f.land + 0.15) / 0.5);        // folded flat against its flanks as it lands
+  const near = 0, far = 0;
+  // The tail rolls with the body: seen flat, fully spread, only for the moment it is a quarter
+  // of the way round, a brief flash of the whole fluke.
+  const spread = Math.pow(Math.sin(Math.PI * r), 3);
+  return {cx, cy, angle, bend, near, far, r, spread, fling, tuck, out: smoother((t - f.cross) / 0.4)};
+}
+
+// --- The roll ------------------------------------------------------------------------------------
+// A round body looks much the same whichever way up it is: what changes is which side the
+// throat bulge, the dorsal fin and the flippers are on. So the body's outline is sampled once as a
+// back line and a belly line, and the roll slides each towards the mirror of the other: halfway
+// over, the outline is symmetrical, the whale seen square from below; on its back, the throat bulge
+// is on top and the fin underneath.
+const ROLL_SHAPES = new Map();
+let BACK = null, BELLY = null, XS = null;
+function sampleBody() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", BODY_D); svg.appendChild(path);
+  svg.style.cssText = "position:absolute;width:0;height:0"; document.body.appendChild(svg);
+  const L = path.getTotalLength(), pts = [];
+  for (let i = 0; i <= 600; i++) { const p = path.getPointAtLength(L * i / 600); pts.push([p.x, p.y]); }
+  svg.remove();
+  let tip = 0; pts.forEach((p, i) => { if (p[0] < pts[tip][0]) tip = i; });
+  const back = pts.slice(0, tip + 1), belly = pts.slice(tip);
+  const at = (line, x) => {             // y on a line at x, by its nearest crossing
+    let best = null;
+    for (let i = 0; i < line.length - 1; i++) {
+      const [x1, y1] = line[i], [x2, y2] = line[i + 1];
+      if ((x - x1) * (x - x2) <= 0 && x1 !== x2) { const y = y1 + (y2 - y1) * (x - x1) / (x2 - x1); if (best === null) best = y; }
+    }
+    return best;
+  };
+  XS = []; for (let x = 25.2; x >= -35.2; x -= 0.25) XS.push(x);
+  BACK = XS.map(x => at(back, x)); BELLY = XS.map(x => at(belly, x));
+  for (let i = 0; i < XS.length; i++) {            // the nose tip and fluke tip: close the lines
+    if (BACK[i] === null) BACK[i] = BELLY[i] ?? 0.5;
+    if (BELLY[i] === null) BELLY[i] = BACK[i];
+  }
+}
+function bodyPath(r) {
+  const key = Math.round(r * 60);
+  if (ROLL_SHAPES.has(key)) return ROLL_SHAPES.get(key);
+  const k = key / 60;
+  const top = XS.map((x, i) => lerp(BACK[i], -BELLY[i], k)), bot = XS.map((x, i) => lerp(BELLY[i], -BACK[i], k));
+  const p = new Path2D();
+  p.moveTo(XS[0], top[0]);
+  for (let i = 1; i < XS.length; i++) p.lineTo(XS[i], top[i]);
+  for (let i = XS.length - 1; i >= 0; i--) p.lineTo(XS[i], bot[i]);
+  p.closePath();
+  ROLL_SHAPES.set(key, p); return p;
+}
+
+function bodyMatrix(b) {
+  const sc = P.size;
+  return new DOMMatrix().translate(b.cx, b.cy).rotate(b.angle).scale(sc);
+}
+
+// --- Spray: every particle is a pure function of time ------------------------------------------
+function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+const G_DROP = 55;
+let DROPS = [], MISTS = [], FOAM = null;
+function buildSpray() {
+  const f = F, r = rng(41);
+  DROPS = []; MISTS = [];
+  const s = P.size / 1.5;
+  // The skirt of spray thrown up as it bursts out.
+  const ex = EXIT_X;
+  for (let i = 0; i < 46; i++) {
+    const side = r() < 0.5 ? -1 : 1;
+    DROPS.push({at: f.cross + r() * 0.45, x: ex + side * (2 + r() * 9) * s, y: WATER,
+      vx: side * (4 + r() * 14) * s, vy: (30 + r() * 30) * s, size: 0.35 + r() * 0.7});
+  }
+  // The landing: a crown of spray along the length of the body as it slaps down.
+  const lb = bodyMatrix(bodyAt(f.land));
+  const n = lb.transformPoint({x: 25, y: 0}), tl = lb.transformPoint({x: -33, y: 0});
+  const x1 = Math.min(n.x, tl.x), x2 = Math.max(n.x, tl.x), mid = (x1 + x2) / 2;
+  const count = Math.round(110 * P.splash);
+  for (let i = 0; i < count; i++) {
+    const x = lerp(x1, x2, r());
+    const out = Math.sign(x - mid) || 1;
+    DROPS.push({at: f.land - 0.05 + r() * 0.35, x, y: WATER,
+      vx: out * (6 + r() * 30) * s + (r() - 0.5) * 8, vy: (25 + r() * 55) * s * Math.sqrt(P.splash),
+      size: 0.4 + r() * 1.0});
+  }
+  // A tower of mist that billows up and drifts.
+  for (let i = 0; i < Math.round(16 * P.splash); i++) {
+    MISTS.push({at: f.land + r() * 0.4, x: lerp(x1, x2, 0.15 + 0.7 * r()), h: (10 + r() * 22) * s * P.splash,
+      r: (2 + r() * 3.5) * s, drift: (r() - 0.3) * 4});
+  }
+  FOAM = {x1: x1 - 4, x2: x2 + 4, at: f.land};
+  // Every drop lands somewhere, at a time we can work out.
+  for (const d of DROPS) {
+    const fall = (d.vy + Math.sqrt(d.vy * d.vy)) / G_DROP;     // back down to the water it left
+    d.land = d.at + fall;
+  }
+}
+
+// --- The water -------------------------------------------------------------------------------
+const KS = []; { const n = 70, k0 = 0.03, k1 = 2.0; for (let i = 0; i < n; i++) KS.push(k0 + (k1 - k0) * i / (n - 1)); }
+const HUMPS = new Map();
+function hump(sigma) {
+  if (HUMPS.has(sigma)) return HUMPS.get(sigma);
+  const w = KS.map(k => Math.exp(-(k * sigma) * (k * sigma) / 4));
+  const s = w.reduce((a, b) => a + b, 0);
+  const r = w.map(v => v / s); HUMPS.set(sigma, r); return r;
+}
+let EVENTS = [];
+function placeEvents() {
+  const f = F, s = P.size / 1.5;
+  EVENTS = [];
+  const ev = (t, x, a, sigma) => EVENTS.push({t, x, a, w: hump(sigma)});
+  // Each beat of its tail on the run-up shoves the water.
+  for (let tb = f.start + 0.25; tb < f.cross - 0.1; tb += 0.42) ev(tb, bodyAt(tb).cx - 26 * s, 1.1 * P.bend, 4);
+  ev(f.cross, EXIT_X, 4.5 * s, 6);                               // bursts out
+  ev(f.land, (FOAM.x1 + FOAM.x2) / 2, 8 * s * P.splash, 12);     // the slap down: the big one
+  ev(f.land + 0.12, FOAM.x1 + 6, 3 * s * P.splash, 7);
+  ev(f.land + 0.12, FOAM.x2 - 6, 3 * s * P.splash, 7);
+  let i = 0;
+  for (const d of DROPS) if (i++ % 3 === 0) ev(d.land, d.x + d.vx * (d.land - d.at), 0.25 * d.size * P.splash, 2);
+}
+
+function ripples(x, t) {
+  const g = 220 * P.speed * P.speed;
+  const nu = 0.5 / P.reach;
+  let h = 0;
+  for (const e of EVENTS) {
+    const age = t - e.t;
+    if (age <= 0) continue;
+    const r = Math.abs(x - e.x);
+    if (r > 30 + 60 * age) continue;                    // not reached yet: skip the sum
+    let s = 0;
+    for (let i = 0; i < KS.length; i++) {
+      const k = KS[i];
+      s += e.w[i] * Math.cos(k * r) * Math.cos(Math.sqrt(g * k) * age) * Math.exp(-nu * k * k * age - 0.12 * age / P.reach);
+    }
+    h += e.a * s * smoother(age / 0.25);
+  }
+  return h * P.ripple;
+}
+
+// The water wells up over the whale before it bursts out, then collapses into the hole it leaves.
+// The water humps up over the whale as it races in just below the surface (a travelling bow wave,
+// growing as it nears the top), then collapses into the hole it leaves.
+function mound(x, t) {
+  const f = F, s = P.size / 1.5;
+  const b = bodyAt(Math.min(t, f.cross));
+  const d = x - (b.cx + 14 * s);
+  const k = smoother((t - f.start) / (f.cross - f.start)) * (1 - smoother((t - f.cross) / 0.35));
+  return 4 * P.bulge * s * k * Math.exp(-(d * d) / (200 * s));
+}
+
+function surface(x, t) {
+  let h = mound(x, t) + ripples(x, t);
+  h = Math.max(-1.6, h);
+  const calm = ease((x - LEFT) / 8) * ease((SEA_END - x) / 8);
+  return WATER - h * calm;
+}
+
+// --- Drawing ------------------------------------------------------------------------------------
+// --- Flippers in the round ------------------------------------------------------------------------
+// Each flipper is a flat blade fixed to the side of a round body. Seen from the side, a point on
+// the body at angle a round its long axis (0 = straight down, towards the belly; positive = the
+// near side, towards us) shows at height cos(a) and faces us by sin(a). Rolling the body by phi
+// adds phi to every such angle. So each flipper's root travels round the body, its blade tilts
+// (drawn at its full height when it hangs straight down or up, foreshortened as it turns towards or
+// away from us, edge-on as it points straight at us), and it passes behind the body once its side
+// has turned away. Halfway over, the belly is turned to us and the flippers, flung out sideways,
+// show spread wide, up and down.
+const ROOT_A = 35;                  // degrees round from the belly to where a flipper joins
+const ROOT_R = FLIP_ROOT.y / Math.cos(ROOT_A / deg);
+function flipperView(b, side) {     // side: +1 near, -1 far
+  const phi = 180 * b.r;
+  // The blade's tilt out from straight down: hanging, flung out wide, then folded flat against the
+  // flank (pointing out of the picture, so it vanishes edge-on) as it slaps down.
+  const hang = lerp(18 + 62 * b.fling, 90, b.tuck);
+  const rootA = (side * ROOT_A + phi) / deg, bladeA = (side * hang + phi) / deg;
+  return {
+    rootY: ROOT_R * Math.cos(rootA),
+    scaleY: Math.cos(bladeA),                                  // its height as drawn, signed
+    depth: ROOT_R * Math.sin(rootA) + 9 * Math.sin(bladeA),    // + towards us: in front of the body
+    splay: -34 * b.fling,                                      // swept forward a little, in its own plane
+  };
+}
+function mixColour(a, b, k) {
+  const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  const x = h(a), y = h(b);
+  return "rgb(" + x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(",") + ")";
+}
+
+function drawWhale(c, b, th) {
+  const m = bodyMatrix(b);
+  const tailM = DOMMatrix.fromMatrix(m).translate(BEND_AT, 0).rotate(b.bend).translate(-BEND_AT, 0);
+  const body = bodyPath(b.r);
+  const flipSide = 1 - 2 * b.r;                 // +1: belly (and flippers) below; -1: on its back
+  const inM = (mm, clipX0, clipX1, fn) => {
+    c.save(); c.transform(mm.a, mm.b, mm.c, mm.d, mm.e, mm.f);
+    c.beginPath(); c.rect(clipX0, -40, clipX1 - clipX0, 80); c.clip(); fn(); c.restore();
+  };
+  const flipper = v => {
+    c.save(); c.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+    c.translate(FLIP_ROOT.x, v.rootY);
+    c.scale(1, v.scaleY);
+    c.rotate(v.splay / deg);
+    c.translate(-FLIP_ROOT.x, -FLIP_ROOT.y);
+    c.lineJoin = "round";
+    // White on its near face, shading darker as it turns away from us.
+    const k = smoother((v.depth + 3) / 6);
+    c.strokeStyle = th.bg; c.lineWidth = (0.5 + 0.7 * (1 - k)) / P.size;
+    c.stroke(FLIPPER);
+    c.fillStyle = mixColour(th.far, th.flip, k); c.fill(FLIPPER);
+    c.restore();
+  };
+  const views = [flipperView(b, 1), flipperView(b, -1)];
+  c.lineJoin = "round";
+  // Flippers on the side turned away from us go behind the body.
+  for (const v of views) if (v.depth < 0) flipper(v);
+  // The body in two pieces so the tail can flex, drawn in two passes so it reads as one animal:
+  // every outline first, then every fill on top, so no seam shows where the pieces overlap.
+  // As the fluke turns flat, the body's own edge-on tail is trimmed back to the peduncle and the
+  // flat fluke takes over; in between both are drawn, as one shape.
+  const flat = b.spread >= FLASH_FROM;
+  const cut = lerp(-40, PED_X - 0.3, smoother((b.spread - FLASH_FROM) / (FLASH_FULL - FLASH_FROM)));
+  const fluke = flat ? flatFluke(Math.max(0.32, b.spread)) : null;
+  const flukeClip = PED_X + ROOT_OVERLAP * FLUKE_K;
+  c.strokeStyle = th.bg;
+  inM(m, BEND_AT - 1.5, 30, () => { c.lineWidth = 1.6 / P.size; c.stroke(body); });
+  inM(tailM, cut, BEND_AT + 1.5, () => { c.lineWidth = 1.6 / P.size; c.stroke(body); });
+  if (flat) inM(tailM, -60, flukeClip, () => { c.lineWidth = 1.6 / P.size; c.stroke(fluke); });
+  c.fillStyle = th.track;
+  inM(m, BEND_AT - 1.5, 30, () => c.fill(body));
+  inM(tailM, cut, BEND_AT + 1.5, () => c.fill(body));
+  if (flat) inM(tailM, -60, flukeClip, () => c.fill(fluke));
+  // Throat grooves, mouth and eye ride round with the roll, fading as they turn edge-on.
+  const face = Math.min(1, Math.abs(flipSide) * 1.6);
+  if (face > 0.02) inM(m, BEND_AT, 30, () => {
+    c.scale(1, flipSide);
+    c.strokeStyle = th.line; c.lineWidth = 0.45; c.lineCap = "round";
+    c.globalAlpha = 0.7 * face; c.stroke(MOUTH); c.globalAlpha = 0.45 * face; c.stroke(PLEATS);
+    c.globalAlpha = face; c.fillStyle = th.line; c.beginPath(); c.arc(13.6, 1.3, 0.5, 0, 7); c.fill();
+    c.globalAlpha = 1;
+  });
+  // Halfway over, the whale's pale belly is turned to us.
+  const belly = 1 - Math.abs(flipSide);
+  if (belly > 0.05) inM(m, -30, 30, () => {
+    c.clip(body); c.globalAlpha = 0.45 * belly; c.fillStyle = th.flip;
+    c.beginPath(); c.ellipse(4, 0, 17, 3.2, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+  });
+  // Flippers on the side turned towards us, in front.
+  for (const v of views.filter(v => v.depth >= 0).sort((p, q) => p.depth - q.depth)) flipper(v);
+}
+
+const PALETTES = {
+  night: {sky0:"#0b1230", sky1:"#25386a", sea0:"#1d3566", sea1:"#0a1530", moon:"#f2ead2",
+          th:{bg:"#25386a", track:"#61789f", far:"#93a9cf", flip:"#eef3fb", line:"#2a3a58", spray:"#e9f0ff", foam:"#f4f8ff"}},
+  dusk:  {sky0:"#1b2347", sky1:"#e0907a", sea0:"#3b5e8c", sea1:"#14284a", moon:"#f7b38f",
+          th:{bg:"#9c6f84", track:"#121a2a", far:"#6a7fa6", flip:"#f1e6e6", line:"#05080e", spray:"#fff1ea", foam:"#ffffff"}},
+  day:   {sky0:"#5fa3d6", sky1:"#cfe6f5", sea0:"#2f6fae", sea1:"#123d6b", moon:null,
+          th:{bg:"#cfe6f5", track:"#1a2a3c", far:"#7d97b8", flip:"#ffffff", line:"#0a121c", spray:"#ffffff", foam:"#ffffff"}},
+};
+// The sky through the day, by the phone's clock (no location, so fixed hours rather than real
+// sunrise and sunset). Colours blend between these; each breach keeps the colours it starts with.
+const DAY_KEYS = [[0, "night"], [5, "night"], [6.5, "dusk"], [8, "day"], [17, "day"], [18.5, "dusk"], [20, "night"], [24, "night"]];
+function hexMix(a, b, k) {
+  const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+  return "#" + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, "0")).join("");
+}
+function mixPal(a, b, k) {
+  const out = {th: {}};
+  for (const key of ["sky0", "sky1", "sea0", "sea1"]) out[key] = hexMix(a[key], b[key], k);
+  for (const key in a.th) out.th[key] = hexMix(a.th[key], b.th[key], k);
+  return out;
+}
+function paletteAt(hour) {
+  let i = 0; while (DAY_KEYS[i + 1][0] <= hour) i++;
+  const [h0, p0] = DAY_KEYS[i], [h1, p1] = DAY_KEYS[i + 1];
+  const k = smoother((hour - h0) / (h1 - h0));
+  const pal = mixPal(PALETTES[p0], PALETTES[p1], k);
+  const w = n => (p0 === n ? 1 - k : 0) + (p1 === n ? k : 0);
+  pal.night = w("night"); pal.dusk = w("dusk");
+  return pal;
+}
+
+// --- The picture ---------------------------------------------------------------------------------
+const VIEW_W = 168, VIEW_H = VIEW_W / 2.156;
+const VIEW_Y = CY + 10 - VIEW_H;           // the sea takes the bottom ~12% of the picture
+const ART_W = 480, ART_H = Math.round(ART_W / 2.156);
+
+function backdrop(c, pal, viewX) {
+  const k = c.canvas.width / VIEW_W;
+  c.setTransform(k, 0, 0, k, -viewX * k, -VIEW_Y * k);
+  const x0 = viewX - 1, x1 = viewX + VIEW_W + 1, top = VIEW_Y - 1, bot = VIEW_Y + VIEW_H + 1;
+  const g = c.createLinearGradient(0, top, 0, WATER);
+  g.addColorStop(0, pal.sky0); g.addColorStop(1, pal.sky1);
+  c.fillStyle = g; c.fillRect(x0, top, x1 - x0, bot - top);
+  // The moon, or a low sun at dawn and dusk, a third of the way across: above the title, clear of the buttons.
+  if (pal.night > 0.01) { c.fillStyle = "#f2ead2"; c.globalAlpha = 0.9 * pal.night; c.beginPath(); c.arc(viewX + VIEW_W / 3, VIEW_Y + VIEW_H * 0.2, 5.5, 0, 7); c.fill(); }
+  if (pal.dusk > 0.01) { c.fillStyle = "#f7b38f"; c.globalAlpha = 0.9 * pal.dusk; c.beginPath(); c.arc(viewX + VIEW_W / 3, VIEW_Y + VIEW_H * 0.22, 7, 0, 7); c.fill(); }
+  c.globalAlpha = 1;
+  const xs = []; for (let x = x0; x <= x1 + 0.001; x += 0.5) xs.push(x);
+  return {x0, x1, top, bot, xs};
+}
+function aboveWater(c, v, ys, fn) {
+  c.save(); c.beginPath(); c.moveTo(v.x0, v.top);
+  for (let i = 0; i < v.xs.length; i++) c.lineTo(v.xs[i], ys[i] + 0.3);
+  c.lineTo(v.x1, v.top); c.closePath(); c.clip(); fn(); c.restore();
+}
+function seaOver(c, pal, v, ys) {
+  const sg = c.createLinearGradient(0, WATER - 2, 0, v.bot);
+  sg.addColorStop(0, pal.sea0); sg.addColorStop(1, pal.sea1);
+  c.fillStyle = sg; c.beginPath(); c.moveTo(v.x0, v.bot);
+  for (let i = 0; i < v.xs.length; i++) c.lineTo(v.xs[i], ys[i]);
+  c.lineTo(v.x1, v.bot); c.closePath(); c.fill();
+  c.strokeStyle = pal.th.foam; c.globalAlpha = 0.35; c.lineWidth = 0.5; c.beginPath();
+  for (let i = 0; i < v.xs.length; i++) c.lineTo(v.xs[i], ys[i]); c.stroke(); c.globalAlpha = 1;
+}
+
+// --- Humpbacks: the breach, frozen at one moment ------------------------------------------------
+function setSize(size) { P.size = size; F = flight(); EXIT_X = bodyAt(F.cross).cx + 8 * P.size / 1.5; buildSpray(); placeEvents(); }
+
+function humpback(c, pal, o) {
+  setSize(1.5);
+  const t = o.t(F), b = bodyAt(t);
+  const viewX = b.cx - VIEW_W * o.at;
+  const v = backdrop(c, pal, viewX), th = pal.th;
+  const ys = v.xs.map(x => surface(x, t));
+  for (const m of MISTS) {
+    const a = t - m.at; if (a <= 0 || a > 3.2) continue;
+    const e = ease(a / 0.6), alpha = 0.32 * e * (1 - ease((a - 0.6) / 2.4));
+    if (alpha < 0.005) continue;
+    const x = m.x + m.drift * a, y = WATER - m.h * e + a * 2, r = m.r * (0.9 + a * 1.1);
+    const gr = c.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, th.spray); gr.addColorStop(1, th.spray + "00");
+    c.globalAlpha = alpha; c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  }
+  c.globalAlpha = 1;
+  aboveWater(c, v, ys, () => {
+    if (o.calf) {
+      // The calf breaches alongside, a beat behind its mother, in the paler colour of something further off.
+      const keep = F;
+      P.size = 1.5 * o.calf.size; F = flight();
+      const cb = bodyAt(o.calf.t(F));
+      cb.cx = b.cx + o.calf.dx;
+      drawWhale(c, cb, Object.assign({}, th, {track: mixColour(th.track, th.far, 0.55)}));
+      P.size = 1.5; F = keep;
+    }
+    drawWhale(c, b, th);
+  });
+  seaOver(c, pal, v, ys);
+  if (FOAM && t > FOAM.at) {
+    const a = t - FOAM.at, kk = ease(a / 0.3) * (1 - ease((a - 1.2) / 2.8));
+    if (kk > 0.01) {
+      c.fillStyle = th.foam; c.globalAlpha = 0.75 * kk; c.beginPath();
+      const spread = 3 * a, fx1 = FOAM.x1 - spread, fx2 = FOAM.x2 + spread;
+      for (let x = fx1; x <= fx2; x += 0.5) c.lineTo(x, surface(x, t) - 0.2);
+      for (let x = fx2; x >= fx1; x -= 0.5) { const edge = Math.min(1, (x - fx1) / 6, (fx2 - x) / 6); c.lineTo(x, surface(x, t) + 1.4 * edge * (0.7 + 0.3 * Math.sin(x * 1.7))); }
+      c.closePath(); c.fill(); c.globalAlpha = 1;
+    }
+  }
+  c.fillStyle = th.spray;
+  for (const d of DROPS) {
+    if (t < d.at || t > d.land) continue;
+    const a = t - d.at, x = d.x + d.vx * a, y = d.y - d.vy * a + 0.5 * G_DROP * a * a;
+    c.globalAlpha = 0.9; c.beginPath(); c.ellipse(x, y, d.size * 0.75, d.size * (0.9 + Math.abs(d.vy - G_DROP * a) / 90), 0, 0, 7); c.fill();
+  }
+  c.globalAlpha = 1;
+}
+
+// --- Dolphins ------------------------------------------------------------------------------------
+// A bottlenose, side-on, facing +x, about 45 units beak to fluke: short beak, rounded melon, tall
+// hooked dorsal fin, slim tail stock and swept flukes (the far lobe shorter). Dark above, pale below.
+const DOLPHIN_D = (
+  "M21.5,0.5 C20.8,-0.1 19,-0.25 17.4,-0.3 C16.2,-0.35 15.6,-1.1 14.8,-2 C13.4,-3.4 9.5,-4.1 4,-4.1 " +
+  "C1.8,-4.6 -0.6,-6.8 -4.2,-8.6 Q-5.2,-9 -4.7,-8.2 C-3.6,-6.6 -3.6,-5 -5.6,-3.7 " +
+  "C-10,-2.9 -14.5,-1.5 -18,-0.7 C-19.6,-1.1 -21.8,-2.6 -24.6,-3.3 Q-23.4,-1.4 -22,-0.05 " +
+  "Q-23.3,1.5 -24.1,2.9 C-21.6,2.2 -19.6,1.1 -18,0.7 C-14,1.5 -9,2.9 -3,3.7 " +
+  "C2,4.3 8,4.1 12,2.9 C14.4,2.2 15.8,1.4 17.2,1.1 C18.9,0.9 20.8,1 21.5,0.5 Z");
+const D_BELLY_D = "M22,0.85 C19,1 16.5,1.3 14,1.4 C8,1.9 2,1.6 -4,2.2 C-9,2.6 -13,1.6 -17,0.75 L-26,6 L-26,12 L22,12 Z";
+const D_MOUTH = new Path2D("M21.1,0.8 Q18.4,1 16,0.55");
+const D_FLIPPER = new Path2D("M11,2.6 C9.8,3.8 8.6,5.4 7.2,6.4 Q6.7,6.7 6.9,6.1 C7.6,4.9 8.3,3.7 8.9,2.9 Z");
+const D_BEND = -4;     // the body flexes behind here, more and more towards the tail
+// The body bent smoothly along its path: every point behind D_BEND turned about it, by an angle that
+// grows towards the flukes. Cached by the bend, to the nearest degree.
+const bentPaths = new Map();
+function bent(d, deg_) {
+  const key = d.length + ":" + Math.round(deg_);
+  if (bentPaths.has(key)) return bentPaths.get(key);
+  const a = Math.round(deg_) / deg;
+  const p = new Path2D(d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (q, xs, ys) => {
+    const x = +xs, y = +ys;
+    if (x >= D_BEND) return q;
+    const th = a * Math.min(1, (D_BEND - x) / 20), dx = x - D_BEND;
+    return (D_BEND + dx * Math.cos(th) - y * Math.sin(th)).toFixed(2) + "," + (dx * Math.sin(th) + y * Math.cos(th)).toFixed(2);
+  }));
+  bentPaths.set(key, p); return p;
+}
+
+// Where a dolphin is on its leap: it leaves the water at xA, comes down at xB, h above the water at
+// the top; s runs 0 to 1 along the arc. It lies along its path, the tail drooping over the top.
+function leapPose(d) {
+  const span = d.xB - d.xA, s = d.s;
+  const x = d.xA + span * s, y = WATER - 4 * d.h * s * (1 - s);
+  const dy = -4 * d.h * (1 - 2 * s) / span;
+  return {x, y, angle: Math.atan2(dy, 1) * deg, bend: -14 * Math.sin(Math.PI * s)};
+}
+function drawDolphin(c, d, th) {
+  const p = leapPose(d), body = d.far ? mixColour(th.track, th.far, 0.6) : mixColour(th.track, th.far, 0.3);
+  const belly = d.far ? mixColour(th.flip, th.far, 0.5) : mixColour(th.flip, th.far, 0.2);
+  const shape = bent(DOLPHIN_D, p.bend), pale = bent(D_BELLY_D, p.bend);
+  c.save(); c.translate(p.x, p.y); c.rotate(p.angle / deg); c.scale(d.k, d.k);
+  c.lineJoin = "round";
+  c.strokeStyle = th.bg; c.lineWidth = 1.4 / d.k; c.stroke(shape);
+  c.fillStyle = body; c.fill(shape);
+  c.save(); c.clip(shape); c.fillStyle = belly; c.fill(pale); c.restore();
+  c.fillStyle = body; c.fill(D_FLIPPER); c.strokeStyle = th.bg; c.lineWidth = 0.35; c.stroke(D_FLIPPER);
+  c.strokeStyle = th.line; c.lineWidth = 0.4; c.lineCap = "round"; c.globalAlpha = 0.6; c.stroke(D_MOUTH); c.globalAlpha = 1;
+  c.fillStyle = th.line; c.beginPath(); c.arc(13.7, -0.5, 0.42, 0, 7); c.fill();
+  c.restore();
+}
+// Water streaming off it: drips along the arc behind it, and a ring of spray where it broke the
+// surface or is about to go in.
+function dolphinSpray(c, d, th, r) {
+  const span = d.xB - d.xA;
+  c.fillStyle = th.spray;
+  for (let i = 0; i < 14; i++) {
+    const s = d.s - 0.04 - r() * 0.3 * Math.min(1, d.s / 0.3);
+    if (s <= 0.02) continue;
+    const back = d.s - s;
+    const x = d.xA + span * s + (r() - 0.5) * 3, y = WATER - 4 * d.h * s * (1 - s) + back * 30 * (0.5 + r()) + 2;
+    if (y > WATER - 0.5) continue;
+    const size = (0.3 + r() * 0.5) * d.k;
+    c.globalAlpha = 0.85 * (1 - back * 2); c.beginPath(); c.ellipse(x, y, size * 0.8, size * 1.2, 0, 0, 7); c.fill();
+  }
+  const burst = (x0, age) => {
+    for (let i = 0; i < 22; i++) {
+      const side = r() < 0.5 ? -1 : 1, a = age * (0.6 + r() * 0.6);
+      const vx = side * (3 + r() * 10) * d.k, vy = (18 + r() * 22) * d.k;
+      const y = WATER - vy * a + 0.5 * G_DROP * a * a;
+      if (y > WATER) continue;
+      c.globalAlpha = 0.85; c.beginPath(); c.ellipse(x0 + side * r() * 4 + vx * a, y, 0.55 * d.k, 0.8 * d.k, 0, 0, 7); c.fill();
+    }
+    c.fillStyle = th.foam; c.globalAlpha = 0.6; c.beginPath(); c.ellipse(x0, WATER + 0.4, 7 * d.k, 0.9, 0, 0, 7); c.fill();
+    c.fillStyle = th.spray;
+  };
+  if (d.s >= 0.35) { c.fillStyle = th.foam; c.globalAlpha = 0.45 * (1 - d.s); c.beginPath(); c.ellipse(d.xA + 3, WATER + 0.5, 8 * d.k, 0.8, 0, 0, 7); c.fill(); c.fillStyle = th.spray; }
+  if (d.s < 0.35) burst(d.xA + 3, 0.2 + d.s * 1.2);
+  if (d.s > 0.8) burst(d.xB - 2, 0.12 + (d.s - 0.8) * 1.5);
+  c.globalAlpha = 1;
+}
+function dolphins(c, pal, o) {
+  const v = backdrop(c, pal, 0), th = pal.th;
+  // A gentle swell, raised a little where each dolphin breaks the surface.
+  const ys = v.xs.map(x => {
+    let h = 0.45 * Math.sin(x * 0.12 + 0.6) + 0.25 * Math.sin(x * 0.31 + 2.1);
+    for (const d of o.pod) {
+      if (d.s < 0.35) h += 1.2 * d.k * Math.exp(-((x - d.xA - 3) ** 2) / 30);
+      if (d.s > 0.8) h += 1.0 * d.k * Math.exp(-((x - d.xB + 2) ** 2) / 30);
+    }
+    return WATER - h;
+  });
+  const order = o.pod.slice().sort((p, q) => (q.far ? 1 : 0) - (p.far ? 1 : 0));
+  aboveWater(c, v, ys, () => { for (const d of order) drawDolphin(c, d, th); });
+  seaOver(c, pal, v, ys);
+  const r = rng(o.seed || 5);
+  for (const d of order) dolphinSpray(c, d, th, r);
+}
+
+// --- The library ---------------------------------------------------------------------------------
+const LIBRARY = [
+  {name: "Bursting out", note: "Nose to the sky, the sea falling off it.", draw: (c, p) => humpback(c, p, {t: F => F.cross + 0.32, at: 0.6})},
+  {name: "Flippers flung wide", note: "Near the top, flippers out like wings.", draw: (c, p) => humpback(c, p, {t: F => F.atTop - 0.1, at: 0.58})},
+  {name: "Twisting over", note: "Rolling onto its back, the pale belly showing.", draw: (c, p) => humpback(c, p, {t: F => lerp(F.atTop, F.land, 0.45), at: 0.56})},
+  {name: "The crash", note: "Slamming down on its back, the spray just starting.", draw: (c, p) => humpback(c, p, {t: F => F.land - 0.2, at: 0.56})},
+  {name: "Mother and calf", note: "Breaching side by side, the calf a beat behind.", draw: (c, p) => humpback(c, p, {t: F => F.atTop - 0.25, at: 0.68, calf: {dx: -44, t: F => F.cross + 0.3, size: 0.6}})},
+  {name: "Leaping dolphin", note: "At the top of its leap, dripping.", draw: (c, p) => dolphins(c, p, {pod: [{xA: 70, xB: 146, h: 34, s: 0.46, k: 1.3}]})},
+  {name: "Two in step", note: "A pair leaping together.", draw: (c, p) => dolphins(c, p, {seed: 9, pod: [{xA: 66, xB: 140, h: 32, s: 0.5, k: 1.2}, {xA: 98, xB: 164, h: 24, s: 0.36, k: 0.9, far: true}]})},
+  {name: "The pod", note: "One going in, one at the top, one coming out.", draw: (c, p) => dolphins(c, p, {seed: 13, pod: [{xA: 40, xB: 100, h: 24, s: 0.84, k: 0.9, far: true}, {xA: 76, xB: 140, h: 32, s: 0.5, k: 1.1}, {xA: 126, xB: 190, h: 26, s: 0.17, k: 1.0}]})},
+];
+
+// --- Page ----------------------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const SONGS = [["Second Movement: Breach", "Lumen Tide"], ["Pelagic", "The Kelp Line"], ["Under the Swell", "Mariana Hart"], ["Bioluminescence", "Night Current"], ["Saltwater Hymn", "Fathom Choir"], ["Whale Fall", "Lumen Tide"], ["Tidepool Waltz", "Coral & Coast"], ["Deep Blue Lullaby", "Mariana Hart"]];
+let hour = 21, useDevice = true, pal = paletteAt(hour), current = 0, song = 0;
+const A = $("a"), B = $("b");
+for (const cv of [A, B]) { cv.width = ART_W; cv.height = ART_H; }
+let front = A, back = B;
+function render(i, cv) { const c = cv.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); LIBRARY[i].draw(c, pal); c.setTransform(1, 0, 0, 1, 0, 0); }
+// The player fades each new picture in over about 0.2 s.
+function show(i) {
+  current = i; render(i, back);
+  back.style.zIndex = 1; front.style.zIndex = 0;
+  back.style.opacity = 0; void back.offsetWidth; back.style.opacity = 1;
+  const old = front; front = back; back = old;
+  setTimeout(() => { back.style.opacity = 0; }, 220);
+  document.querySelectorAll(".tile").forEach((t, j) => t.classList.toggle("on", j === i));
+}
+function gallery() {
+  const g = $("grid"); g.innerHTML = "";
+  LIBRARY.forEach((s, i) => {
+    const t = document.createElement("div"); t.className = "tile" + (i === current ? " on" : "");
+    const cv = document.createElement("canvas"); cv.width = ART_W; cv.height = ART_H; render(i, cv);
+    const l = document.createElement("div"); l.innerHTML = `<b>${i + 1}. ${s.name}</b> · ${s.note}`;
+    t.append(cv, l); t.onclick = () => show(i); g.appendChild(t);
+  });
+}
+function nextSong() {
+  song = (song + 1) % SONGS.length; $("song").textContent = SONGS[song][0]; $("artist").textContent = SONGS[song][1];
+  show((current + 1) % LIBRARY.length);
+}
+$("next").onclick = nextSong; $("skip").onclick = nextSong;
+const phase = h => h < 5 || h >= 20 ? "night" : h < 8 ? "dawn" : h < 17 ? "day" : "dusk";
+function deviceHour() { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
+function setHour(h) {
+  hour = h; pal = paletteAt(hour);
+  const hh = Math.floor(hour), mm = Math.round((hour - hh) * 60), txt = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  $("v-hour").textContent = `${txt} (${phase(hour)})`; $("clk").textContent = txt; $("st").textContent = txt;
+  $("hour").value = hour; gallery(); render(current, front);
+}
+$("hour").oninput = e => { useDevice = false; $("devtime").setAttribute("aria-pressed", false); setHour(+e.target.value); };
+$("devtime").onclick = () => { useDevice = !useDevice; $("devtime").setAttribute("aria-pressed", useDevice); if (useDevice) setHour(deviceHour()); };
+setInterval(() => { if (useDevice && Math.abs(deviceHour() - hour) > 0.2) setHour(deviceHour()); }, 60000);
+sampleBody(); setHour(deviceHour()); front.style.opacity = 1;
+</script>
+</body>
+</html>
