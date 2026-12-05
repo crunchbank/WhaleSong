@@ -87,6 +87,9 @@ class WhaleSightings(
     /** Whether the running sighting was summoned, and on which song. */
     private var summoned = false
     private var summonedSong: Any? = null
+    /** WhaleSong: when the summon button was last pressed, newest last; and a Kraken on its way. */
+    private val presses = ArrayDeque<Long>()
+    private var krakenDue = false
 
     /** What [summon] did. */
     enum class Summon {
@@ -96,6 +99,8 @@ class WhaleSightings(
         QUEUED,
         /** Too little of the song has played for a whale yet; one will come once there is room. */
         WAITING,
+        /** WhaleSong: pressed too often too quickly. The Kraken comes instead. */
+        KRAKEN,
     }
 
     /** Where on the bar this sighting is drawn: its sea's offset along the line, and its scale. */
@@ -135,7 +140,7 @@ class WhaleSightings(
         if (pending > 0) {
             if (roomForSummoned()) {
                 pending--
-                startSighting(summon = true)
+                startSighting(summon = true, kraken = krakenDue)
             } else {
                 schedule()
             }
@@ -161,6 +166,26 @@ class WhaleSightings(
      * sighting already showing.
      */
     fun summon(): Summon {
+        // WhaleSong: too many presses too quickly summon the Kraken. Whatever is showing slips
+        // away, the whales still queued are forgotten, and it comes next.
+        val now = SystemClock.elapsedRealtime()
+        presses.addLast(now)
+        while (presses.size > KRAKEN_PRESSES) presses.removeFirst()
+        if (presses.size == KRAKEN_PRESSES && now - presses.first() <= KRAKEN_WINDOW_MS) {
+            presses.clear()
+            krakenDue = true
+            pending = 1
+            if (routine != null) {
+                dive()
+            } else if (roomForSummoned()) {
+                pending = 0
+                startSighting(summon = true, kraken = true)
+            } else {
+                schedule()
+            }
+            return Summon.KRAKEN
+        }
+        if (krakenDue) return Summon.QUEUED // it is already coming; no whale gets in ahead of it
         if (routine != null) {
             pending++
             return Summon.QUEUED
@@ -179,6 +204,7 @@ class WhaleSightings(
     /** Stops everything at once (screen left, or sightings turned off). */
     fun pause() {
         pending = 0
+        krakenDue = false
         resumed = false
         handler.removeCallbacks(scheduled)
         stopSighting()
@@ -200,23 +226,39 @@ class WhaleSightings(
         handler.postDelayed(scheduled, delay)
     }
 
-    private fun startSighting(summon: Boolean = false) {
+    private fun startSighting(summon: Boolean = false, kraken: Boolean = false) {
         val host = slider.rootView as? ViewGroup ?: return
         sightings++
         summoned = summon
         summonedSong = songKey()
         lastSightingSong = songKey()
-        // WhaleSong: past halfway through the song, a whale sometimes comes from the other side.
-        val secondHalf = fraction() > 0.5f
-        routine = pickRoutine(secondHalf)
-        mirrored =
-            debugProp("debug.whalesong.mirror")?.let { it == "1" }
-                ?: (secondHalf && Random.nextFloat() < MIRROR_CHANCE)
         // Each routine is designed in a sea of SEA_DP; a shorter played line scales it down to fit,
         // a longer one places it somewhere along the line.
         val sea = seaWidthDp()
         scale = min(1f, sea / SEA_DP)
         offsetDp = Random.nextFloat() * max(0f, sea - SEA_DP)
+        // WhaleSong: past halfway through the song, a whale sometimes comes from the other side.
+        val secondHalf = fraction() > 0.5f
+        if (kraken) {
+            // The Kraken comes up out of the unplayed line, so its sea ends at the thumb and it
+            // never runs mirrored. It comes up as far past the thumb as it was designed to, or
+            // nearer, where little of the song is left.
+            krakenDue = false
+            offsetDp = max(0f, sea - SEA_DP)
+            val unit = density * scale
+            val thumb = Routine.SEA_END + thumbClearance() / unit
+            val lineEnd = thumb + slider.trackWidth * (1f - fraction()) / unit
+            val home =
+                min(thumb + KrakenRoutine.HOME_PAST_THUMB, lineEnd - KrakenRoutine.HOME_FROM_END)
+                    .coerceAtLeast(thumb + 4f)
+            routine = KrakenRoutine(home)
+            mirrored = false
+        } else {
+            routine = pickRoutine(secondHalf)
+            mirrored =
+                debugProp("debug.whalesong.mirror")?.let { it == "1" }
+                    ?: (secondHalf && Random.nextFloat() < MIRROR_CHANCE)
+        }
         clock = 0f
         fadeFrom = -1f
         // WhaleSong: the incoming wave laps against the thumb end as it arrives, sending a small
@@ -554,13 +596,27 @@ class WhaleSightings(
             above.reset()
             above.moveTo(seaStart, 0f)
             for (i in 0 until count) above.lineTo(min(seaStart + i * step, seaEnd), ys[i] + 0.3f * unit)
-            above.lineTo(seaEnd, 0f)
+            if (rt.beyondThumb) {
+                // WhaleSong: the Kraken, past the sea, stands on the top of the line.
+                above.lineTo(seaEnd, waterPx)
+                above.lineTo(bounds.width().toFloat(), waterPx)
+                above.lineTo(bounds.width().toFloat(), 0f)
+                canvas.restore() // out of the sea's own clip, for now
+                canvas.save()
+            } else {
+                above.lineTo(seaEnd, 0f)
+            }
             above.close()
             canvas.save()
             canvas.clipPath(above)
             toRoutine(canvas)
             rt.whales(canvas, t, this, ink, paint)
             canvas.restore()
+            if (rt.beyondThumb) {
+                canvas.restore()
+                canvas.save()
+                canvas.clipRect(seaStart, 0f, seaEnd, bounds.height().toFloat())
+            }
 
             // The sea: the played line, its top edge the water, its bottom as deep as the water
             // that has come in. Where none has, it is exactly the line.
@@ -676,6 +732,9 @@ class WhaleSightings(
         /** When (of the way across) the wave laps against the thumb end, and how hard, dp. */
         const val LAP_AT = 0.82f
         const val LAP_DP = 1f
+        /** WhaleSong: this many summons within this long bring the Kraken. */
+        const val KRAKEN_PRESSES = 5
+        const val KRAKEN_WINDOW_MS = 2_000L
         /** How often a sighting past halfway through the song comes from the other side. */
         const val MIRROR_CHANCE = 0.5f
         /** The ebb starts this long before the routine ends, and takes this long, s. */

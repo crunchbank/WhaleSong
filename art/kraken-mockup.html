@@ -1,0 +1,654 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 crunchbank (WhaleSong). Licensed under the GNU General Public License,
+  version 3 or (at your option) any later version.
+
+  Mockup: the Kraken, summoned by pressing the whale-sighting button too rapidly. It comes up from
+  the unplayed part of the Now Playing progress line, hauls itself over the thumb into the sea,
+  looks around menacingly, then slowly sinks until only its tentacles are left, and they whip down
+  into the water in a burst of spray as it vanishes. The sea rolls in and ebbs away as for every
+  sighting (art/sighting-tide-mockup.html); the water and its ripples are the model from
+  art/whale-surface-mockup.html.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kraken sighting</title>
+<style>
+  :root { --bg: #f4f5f8; --fg: #1b1c20; --mute: #5d606a; --card: #fff; --line: #dfe1e8; --accent: #2f5ea8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0c0d10; --fg: #e4e5ea; --mute: #9a9ca6; --card: #17181c; --line: #2a2c33; --accent: #a8c7fa; } }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, system-ui, sans-serif; margin: 0; padding: 20px 16px; }
+  main { max-width: 860px; margin: auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 0 0 6px; }
+  p { color: var(--mute); margin: 4px 0 12px; }
+  .card { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; position: relative; }
+  canvas { display: block; width: 100%; border-radius: 8px; }
+  #small { width: 200px; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 0; }
+  button, select { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  input[type=range] { flex: 1; min-width: 120px; }
+  .t { font-variant-numeric: tabular-nums; min-width: 120px; font-size: 14px; color: var(--mute); }
+  .phase { font-size: 13px; color: var(--accent); font-weight: 600; min-height: 1.4em; margin-top: 6px; }
+  .toast { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); background: #2f3036; color: #f1f0f7;
+           padding: 8px 16px; border-radius: 20px; font-size: 14px; opacity: 0; transition: opacity 250ms; pointer-events: none; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 6px 20px; margin-top: 6px; }
+  .grid label { display: flex; flex-direction: column; font-size: 13px; color: var(--mute); }
+  .grid label span { display: flex; justify-content: space-between; } .grid b { color: var(--fg); font-weight: 600; }
+  ol { color: var(--mute); padding-left: 20px; margin: 6px 0; }
+</style>
+</head>
+<body><main>
+<h1>The Kraken</h1>
+<p>Press the whale-sighting button too many times too quickly, and instead of a whale, "You've summoned
+the Kraken!" Something stirs in the unplayed part of the line, pulls itself over the thumb into the sea,
+and has a good look around before it goes.</p>
+
+<div class="card">
+  <div class="toast" id="toast">You've summoned the Kraken!</div>
+  <canvas id="big"></canvas>
+  <div class="phase" id="phase"></div>
+  <div class="bar">
+    <button id="play">Pause</button><button id="restart">Restart</button>
+    <select id="rate"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+    <select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select>
+    <input id="scrub" type="range" min="0" max="20" step="0.01" value="0"><span class="t" id="time"></span>
+  </div>
+  <h2 style="margin-top:14px">Roughly phone size</h2>
+  <canvas id="small"></canvas>
+</div>
+
+<div class="card">
+  <h2>Tune it</h2>
+  <p>Drag the sliders and tell me what you'd change; I'll put the values into the app.</p>
+  <div class="grid" id="knobs"></div>
+  <div class="bar"><button id="reset">Reset all</button></div>
+</div>
+
+<div class="card">
+  <h2>The beats</h2>
+  <ol>
+    <li><b>Summoning</b>: five presses of the whale button within two seconds (by the fifth, it has had enough). "You've summoned the Kraken!" and the sea rolls in.</li>
+    <li><b>Stirring</b>: tentacle tips curl up out of the unplayed part of the line, beyond the thumb, then the head rises behind them.</li>
+    <li><b>Climbing over</b>: tentacles reach over the thumb and slap down into the sea, and it hauls itself across, half in the water.</li>
+    <li><b>Looking around</b>: one great yellow eye looks this way and that, narrows at you, while the tentacles coil and writhe.</li>
+    <li><b>Going under</b>: it sinks slowly until only its tentacles stand out of the water, raised high.</li>
+    <li><b>Gone</b>: they whip down into the sea all at once, in a burst of spray and a ring of ripples, and the water ebbs away.</li>
+  </ol>
+</div>
+</main>
+<script>
+"use strict";
+const BODY = new Path2D("M25.2,0.5 Q25.2,-0.9 23.6,-1.4 Q22.9,-1.6 22.2,-1.8 Q21.23,-1.62 20.45,-2.23 Q19.48,-2.05 18.7,-2.65 Q17.73,-2.47 16.95,-3.08 Q15.98,-2.9 15.2,-3.5 Q13.6,-4.7 11.6,-4.6 C6,-5.6 -1,-6.4 -6,-6.3 Q-8.6,-6.3 -10,-7.0 Q-11.2,-8.4 -12.4,-8.3 Q-12.7,-7.4 -13.8,-6.4 Q-14.38,-5.88 -15.14,-5.76 Q-15.72,-5.24 -16.48,-5.12 Q-17.06,-4.6 -17.82,-4.48 Q-18.4,-3.96 -19.16,-3.84 Q-19.74,-3.32 -20.5,-3.2 C-22.2,-2.4 -23.6,-1.5 -25,-1.0 C-28.5,-1.3 -32,-0.9 -35.2,0.9 Q-31.5,1.3 -25,0.9 C-18,2.0 -12,3.6 -6,5.0 C0,6.7 6.5,7.0 10.5,6.0 C15,4.9 20.5,3.2 23.6,2.2 Q25.6,1.6 25.2,0.5 Z");
+const FLIPPER = new Path2D("M13.6,2.6 C11,5.6 6.5,9.2 0.8,11.6 Q-0.42,11.58 -1.33,12.4 Q-2.56,12.38 -3.47,13.2 Q-4.69,13.18 -5.6,14 Q-6.6,14.3 -5.6,13.0 C-2,10.2 2.5,7.6 8.2,4.2 Z");
+const MOUTH = new Path2D("M25.1,0.9 Q19,1.4 12.8,2.6");
+const PLEATS = new Path2D("M22.4,2.2 Q11,6.4 -4,5.0 M20.6,3.0 Q10,6.8 -1.5,5.7 M18.6,3.8 Q9,7.1 1.5,6.3");
+const BLOWHOLE = {x: 10.4, y: -4.9};
+const TAIL_PIVOT = -35;   // body units: the fluke tip
+const HEAD_PIVOT = 20;    // body units: the head
+const TRIM = -3.0;        // degrees nose-up about the head: keeps the tail under while it rests
+
+const THEMES = {
+  dark:  {bg:"#111318", track:"#a8c7fa", inactive:"#44474e", flip:"#e3ecff", line:"#0b2a57", spray:"#dbe7ff", text:"#c4c6d0"},
+  light: {bg:"#f8f9ff", track:"#2f5ea8", inactive:"#d7dbe6", flip:"#cfe0ff", line:"#f8f9ff", spray:"#5c86c9", text:"#43474e"},
+};
+
+// The bar, in dp: as the app draws it.
+const W = 200, H = 50, CY = 30, LEFT = 8, THUMB = 150, GAP = 6;
+const SEA_END = THUMB - 2 - GAP;
+const X0 = 54;          // where the whale is at the start of the loop, still under water
+const LOOP = 13;
+
+const DEFAULTS = {
+  ripple: 1.0,   // strength of the ripples
+  reach: 1.0,    // how far they carry before dying away
+  speed: 0.75,   // how fast the ripples travel
+  bulge: 0.5,    // the mound of water the whale pushes up
+  height: 1.65,  // how much of the whale shows above water
+  size: 1.5,     // whale scale
+  blow: 1.0,     // spout height
+  swim: 1.0,     // how fast it swims forward (1 = 3.2 dp/s)
+};
+const KNOBS = [
+  ["ripple", "Ripple strength", 0, 2.5, 0.05],
+  ["speed",  "Ripple speed",    0.3, 2.5, 0.05],
+  ["reach",  "Ripple reach",    0.3, 3, 0.05],
+  ["bulge",  "Bulge over the whale", 0, 2.5, 0.05],
+  ["height", "Whale out of the water", 0.4, 1.8, 0.05],
+  ["size",   "Whale size",      0.8, 1.8, 0.05],
+  ["blow",   "Blow height",     0.4, 2, 0.05],
+  ["swim",   "Swim speed",      0, 2.5, 0.05],
+];
+const P = Object.assign({}, DEFAULTS);
+
+const smoother = v => { const c = Math.min(1, Math.max(0, v)); return c * c * c * (c * (c * 6 - 15) + 10); };
+const ease = v => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c); };
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// --- The water -------------------------------------------------------------------------------
+// Each disturbance is an initial hump of water released at a time and place. Its free evolution is
+// the Cauchy-Poisson problem: a sum of waves, each travelling at its own speed (deep water,
+// omega = sqrt(g k)), so the hump spreads into a train with long waves out in front.
+const KS = []; { const n = 70, k0 = 0.03, k1 = 2.0; for (let i = 0; i < n; i++) KS.push(k0 + (k1 - k0) * i / (n - 1)); }
+const DK = KS[1] - KS[0];
+function hump(sigma) {   // spectral weights for a gaussian hump of width sigma, normalised to 1 at its peak
+  const w = KS.map(k => Math.exp(-(k * sigma) * (k * sigma) / 4));
+  const s = w.reduce((a, b) => a + b, 0);
+  return w.map(v => v / s);
+}
+// [time, x offset from the whale's middle in body units, amplitude dp, width dp]. Each one is
+// released where the whale is at that moment, so the ripples come from it as it swims.
+const EVENT_DEFS = [
+  [0.7, 6, 2.2, 6],      // the water stirs
+  [1.45, 16, 5.0, 5],    // head breaks the surface
+  [2.2, 10, 1.0, 3],     // the blow
+  [3.6, 2, 1.0, 5], [5.2, 2, 1.0, 5],   // bobbing at rest
+  [7.0, 0, 1.8, 8],      // sinks back: a long, gentle swell
+].map(([t, dx, a, s]) => ({t, dx, a, w: hump(s)}));
+let EVENTS = [];
+function placeEvents() { EVENTS = EVENT_DEFS.map(e => ({...e, x: swimX(e.t) + e.dx * P.size})); }
+
+function ripples(x, t) {
+  const g = 220 * P.speed * P.speed;
+  const nu = 0.5 / P.reach;
+  let h = 0;
+  for (const e of EVENTS) {
+    const age = t - e.t;
+    if (age <= 0) continue;
+    const r = Math.abs(x - e.x);
+    let s = 0;
+    for (let i = 0; i < KS.length; i++) {
+      const k = KS[i];
+      s += e.w[i] * Math.cos(k * r) * Math.cos(Math.sqrt(g * k) * age) * Math.exp(-nu * k * k * age - 0.12 * age / P.reach);
+    }
+    // The hump of water is pushed up over a quarter second, not conjured in one frame.
+    h += e.a * s * smoother(age / 0.25);
+  }
+  return h * P.ripple;
+}
+
+// --- The whale's routine as functions of time, so the scrubber can go anywhere -------------------
+// Everything is smooth to the second derivative (smootherstep), so nothing starts or stops with a
+// jolt. It swims forward at one steady speed the whole time, and its pitch follows its own path:
+// nose up while it climbs to the surface, level while it rests, nose down as it sinks.
+const swimX = t => X0 + 3.2 * P.swim * t;
+const DEEP = 20;
+function depthAt(t, withBob = true) {
+  const top = 1.6 - (P.height - 1) * 3.2;
+  const up = smoother((t - 0.5) / 2.0);
+  // A slow, stately sink: it lingers at the top and spends its time going under in sight, not
+  // after it has already gone.
+  const down = smoother((t - 6.3) / 5.6) ** 2.4;
+  const env = smoother((t - 2.2) / 1.2) * (1 - smoother((t - 5.3) / 0.8));   // still before it sinks
+  const bob = 0.45 * Math.sin((t - 2.2) * 2 * Math.PI / 1.6) * env;
+  return lerp(DEEP, top, up * (1 - down)) + (withBob ? bob : 0);
+}
+function state(t) {
+  const x = swimX(t);
+  const depth = depthAt(t);
+  // Pitch follows the climb and the dive; the bob only nods it a little, so it doesn't rock.
+  const d = t => depthAt(t, false), b = t => depthAt(t) - depthAt(t, false);
+  const vy = (d(t + 0.02) - d(t - 0.02)) / 0.04;                  // dp/s, positive = sinking
+  const vb = (b(t + 0.02) - b(t - 0.02)) / 0.04;
+  const deg = 180 / Math.PI;
+  // The climb pitches it nose-up along its path. The sink is a gentle, steady nose-down tilt
+  // about the fluke tip (see whaleMatrix), so the tail never lifts as the head goes down.
+  const climb = t < 5 ? 0.42 * Math.atan2(vy, 3.2 * P.swim + 12) * deg : 0;
+  const dive = 10 * smoother((t - 6.4) / 4.0);
+  const angle = -3 + climb + 0.15 * Math.atan2(vb, 12) * deg;
+  const out = 1 - smoother((depth - 2) / (DEEP - 2));               // 1 at the surface, 0 deep
+  const stir = smoother((t - 0.3) / 1.2) * (1 - smoother((t - 7.5) / 3.0));
+  return {x, depth, angle, dive, out, stir};
+}
+
+function mound(x, s) {
+  const d = x - (s.x + 6 * P.size);
+  return (s.stir * 0.9 + s.out * 1.4) * P.bulge * Math.exp(-(d * d) / 160);
+}
+
+function surface(x, t, s) {
+  let h = mound(x, s) + ripples(x, t);
+  h = Math.max(-1.6, h);                              // a trough can only eat into the track so far
+  const calm = ease((x - LEFT) / 8) * ease((SEA_END - x) / 8);   // still at the bar's ends
+  return CY - 2 - h * calm;
+}
+
+// --- Spout: every particle is a pure function of its age ------------------------------------------
+function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+const DROPS = (() => { const r = rng(7); return Array.from({length: 46}, () => ({
+  delay: r() * 0.25, v: 0.75 + r() * 0.35, spread: (r() - 0.5) * 2, size: 0.45 + r() * 0.75, life: 1.3 + r() * 0.8 })); })();
+const MIST = (() => { const r = rng(19); return Array.from({length: 9}, () => ({
+  delay: 0.15 + r() * 0.35, h: 0.75 + r() * 0.3, dx: (r() - 0.5) * 3, r: 1.4 + r() * 1.4 })); })();
+const BLOW_AT = 2.2;
+
+function drawSpout(c, t, bx, by, ox, oy, th) {
+  const a = t - BLOW_AT;
+  if (a < 0 || a > 3.2) return;
+  const top = 15 * P.blow * P.size / 1.25;     // apex height in dp
+  const g = 34, v0 = Math.sqrt(2 * g * top);
+  const wind = 3.5;
+  c.fillStyle = th.spray;
+  // The column itself, shooting up out of the blowhole: what joins the spout to the whale.
+  const rise = Math.min(top * 0.9, v0 * Math.min(a, v0 / g) - 0.5 * g * Math.min(a, v0 / g) ** 2);
+  const colAlpha = 0.75 * (1 - ease((a - 0.3) / 0.6));
+  if (colAlpha > 0.01 && rise > 0.5) {
+    const lean = wind * a * a;
+    c.globalAlpha = colAlpha;
+    c.beginPath();
+    c.moveTo(bx - 0.5, by);
+    c.quadraticCurveTo(ox - 0.9 + lean * 0.3, oy - rise * 0.5, ox - 1.6 + lean, oy - rise);
+    c.arc(ox + lean, oy - rise, 1.6, Math.PI, 0);
+    c.quadraticCurveTo(ox + 0.9 + lean * 0.3, oy - rise * 0.5, bx + 0.5, by);
+    c.closePath(); c.fill();
+  }
+  for (const m of MIST) {                        // the bushy top, billowing and drifting
+    const age = a - m.delay; if (age <= 0) continue;
+    const k = ease(age / 0.5);
+    const alpha = 0.32 * k * (1 - ease((age - 0.5) / 1.8));
+    if (alpha <= 0.005) continue;
+    c.globalAlpha = alpha;
+    c.beginPath();
+    c.arc(ox + m.dx * (1 + age) + wind * age * age, oy - top * m.h * k + age * 1.2, m.r * (0.6 + age * 1.1), 0, 7);
+    c.fill();
+  }
+  for (const d of DROPS) {                       // droplets thrown up, falling back
+    const age = a - d.delay; if (age <= 0 || age > d.life) continue;
+    const v = v0 * d.v;
+    const y = v * age - 0.5 * g * age * age;
+    if (y < -1) continue;
+    const x = d.spread * (0.6 + 3.2 * age) + wind * age * age;
+    c.globalAlpha = 0.85 * (1 - ease((age - d.life * 0.5) / (d.life * 0.5)));
+    c.beginPath(); c.arc(ox + x, oy - y, d.size * (1 - 0.3 * age / d.life), 0, 7); c.fill();
+  }
+  c.globalAlpha = 1;
+}
+// --- The tide (as in art/sighting-tide-mockup.html) -----------------------------------------------
+P.size = 1.875;
+const DEEPER = 3, UNDER = [{d: 2.3, damp: 0.6, o: 0.45}, {d: 4.6, damp: 0.35, o: 0.28}], UNDER_W = 0.75;
+const T = {inAt: 0.8, inDur: 1.8, crest: 1.6, fillBack: 18, sightAt: 1.6, outDur: 3.5, drainBack: 34, backwash: 0.7};
+const outAt = () => T.sightAt + DURATION - 2.5;
+const TOTAL = () => outAt() + T.outDur + 0.8;
+const SPAN = SEA_END - LEFT;
+const inK = t => ease((t - T.inAt) / T.inDur);
+const frontAt = t => LEFT - 6 + (SPAN + 12) * inK(t);
+const outK = t => smoother((t - outAt()) / T.outDur);
+const edgeAt = t => SEA_END + T.drainBack * 0.6 - (SPAN + T.drainBack * 1.2) * outK(t);
+function fill(x, t) {
+  if (t < T.inAt) return 0;
+  const inF = smoother((frontAt(t) - x) / T.fillBack + 0.15);
+  const outF = t < outAt() ? 1 : smoother((edgeAt(t) - x) / T.drainBack + 0.2);
+  return Math.min(inF, outF);
+}
+function wave(x, t) {
+  if (t < T.inAt || t > T.inAt + T.inDur + 0.4) return 0;
+  const f = frontAt(t), d = x - f;
+  const amp = T.crest * ease((t - T.inAt) / 0.35) * (1 - smoother((f - (SEA_END - 18)) / 22));
+  const crest = d > 0 ? Math.exp(-((d / 2.2) ** 2)) : Math.exp(-((d / 7) ** 2));
+  return amp * (crest - 0.22 * Math.exp(-(((d + 11) / 5) ** 2)));
+}
+function backwash(x, t) {
+  if (t < outAt() || t > outAt() + T.outDur) return 0;
+  const d = x - (edgeAt(t) - T.drainBack * 0.45);
+  return T.backwash * Math.sin(Math.PI * outK(t)) * Math.exp(-((d / 10) ** 2));
+}
+function surfaceY(x, t) {
+  const tr = t - T.sightAt;
+  let h = tr > 0 ? Math.max(-1.6, podRipples(x, tr)) * fill(x, t) : 0;
+  h += wave(x, t) + backwash(x, t);
+  const calm = ease((x - LEFT) / 8) * ease((SEA_END - x) / 8);
+  return CY - 2 - h * calm;
+}
+
+
+// --- The Kraken's timeline (its own clock, from when the sea has started to roll in) -------------
+const K_DEF = {
+  rise: 4,       // s: tentacle tips, then the head, coming up beyond the thumb
+  climb: 3.5,    // s: hauling itself over the thumb into the sea
+  look: 4.5,     // s: looking around
+  sink: 3,       // s: going under, tentacles raised
+  whip: 0.35,    // s: the tentacles whipping down
+  size: 1.35,    // its size
+  menace: 1.0,   // how wildly the tentacles writhe
+  spray: 1.3,
+};
+const K = Object.assign({}, K_DEF);
+const K_KNOBS = [
+  ["rise", "Rising", 1, 5, 0.1, " s"],
+  ["climb", "Climbing over the thumb", 1, 5, 0.1, " s"],
+  ["look", "Looking around", 1.5, 8, 0.1, " s"],
+  ["sink", "Sinking", 1, 6, 0.1, " s"],
+  ["whip", "Tentacles whipping down", 0.15, 1, 0.05, " s"],
+  ["size", "Size", 0.6, 1.5, 0.05, "×"],
+  ["menace", "Writhing", 0, 2, 0.05, "×"],
+  ["spray", "Spray", 0, 2, 0.05, "×"],
+];
+const START = 0.2;                                   // its clock when the first tip shows
+const tRise = () => START, tClimb = () => START + K.rise, tLook = () => tClimb() + K.climb;
+const tSink = () => tLook() + K.look, tWhip = () => tSink() + K.sink, tGone = () => tWhip() + K.whip;
+let DURATION = 14;
+const WATER = CY - 2;
+const HOME_X = 176, SEA_X = 104;                     // where it comes up, where it settles
+
+// --- Water: ripples and spray, fixed when it is summoned -----------------------------------------
+let KEVENTS = [], KSPRAY = [];
+function plan() {
+  DURATION = tGone() + 2.8;
+  KEVENTS = []; KSPRAY = [];
+  const r = rng(31), s = K.size;
+  const ev = (t, x, a, sigma) => KEVENTS.push({t, x, a: a * K.spray, w: hump(sigma)});
+  const burst = (t, x, n, v, spread, dir) => {
+    for (let i = 0; i < Math.round(n * K.spray); i++) {
+      const side = r() < 0.5 ? -1 : 1;
+      KSPRAY.push({at: t + r() * 0.1, x: x + side * r() * spread,
+        vx: side * (2 + r() * 9) * s + dir * 4, vy: (v * 0.6 + r() * v) * s, size: 0.35 + r() * 0.6});
+    }
+  };
+  // Climbing over: its leading tentacles slap down into the sea, then its body slides in.
+  const c = tClimb();
+  for (const [dt, x] of [[0.45, 128], [0.7, 118], [0.95, 134]]) { ev(c + dt, x, 1.3 * s, 3); burst(c + dt, x, 6, 14, 2, -1); }
+  ev(c + K.climb * 0.7, 126, 2.4 * s, 6); burst(c + K.climb * 0.7, 130, 10, 16, 6, -1);
+  // Settling in: a slow swell.
+  ev(tLook() + 0.1, SEA_X, 1.6 * s, 8);
+  ev(tSink() + 0.3, SEA_X, 1.4 * s, 9);
+  // The whip: every tentacle into the water at once, a wall of spray, the biggest ripples.
+  const w = tGone();
+  ev(w, SEA_X, 5 * s, 10);
+  for (const dx of [-26, -16, 16, 26]) ev(w + 0.05, SEA_X + dx * s, 2 * s, 4);
+  for (const dx of [-28, -20, -12, 12, 20, 28]) burst(w - 0.03, SEA_X + dx * s, 9, 26, 4, Math.sign(dx));
+  burst(w, SEA_X, 16, 34, 8, 0);
+}
+function podRipples(x, t) {
+  const g = 220 * P.speed * P.speed, nu = 0.5 / P.reach;
+  let h = 0;
+  for (const e of KEVENTS) {
+    const age = t - e.t;
+    if (age <= 0 || age > 10) continue;
+    const r = Math.abs(x - e.x);
+    if (r > 30 + 60 * age) continue;
+    let s = 0;
+    for (let i = 0; i < KS.length; i++) {
+      const k = KS[i];
+      s += e.w[i] * Math.cos(k * r) * Math.cos(Math.sqrt(g * k) * age) * Math.exp(-nu * k * k * age - 0.12 * age / P.reach);
+    }
+    h += e.a * s * smoother(age / 0.25);
+  }
+  return h;
+}
+</script>
+<script>
+"use strict";
+// --- Where the Kraken is ---------------------------------------------------------------------------
+const bump = v => v <= 0 || v >= 1 ? 0 : v < 0.5 ? smoother(2 * v) : smoother(2 - 2 * v);
+// The base of its head (where the tentacles join): x, and depth below whatever it stands on.
+function bodyAt(tk) {
+  const s = K.size;
+  let x = HOME_X, depth;
+  const rise = smoother((tk - tRise() - 0.5) / (K.rise - 0.5));
+  depth = lerp(36, 3, rise) * s;
+  if (tk > tClimb()) {
+    const u = smoother((tk - tClimb()) / K.climb);
+    x = lerp(HOME_X, SEA_X, u);
+    depth = 3 * s - 8 * s * bump((tk - tClimb()) / K.climb);   // up and over the thumb
+  }
+  if (tk > tLook()) {
+    const a = tk - tLook();
+    x = SEA_X + 2 * Math.sin(a * 1.3) * smoother(a / 0.6);
+    depth = 3 * s + 0.8 * Math.sin(a * 2.4) * smoother(a / 0.6);
+  }
+  if (tk > tSink()) depth += 34 * s * Math.pow(smoother((tk - tSink()) / K.sink), 1.15);
+  return {x, depth};
+}
+// What it stands on: the sea's surface where there is sea, the top of the line beyond it.
+const floorAt = (x, t) => x <= SEA_END ? surfaceY(x, t) : CY - 2;
+
+// Where it is looking (-1 left, 1 right, 0 at you) and how far its eyelid is down (0..1).
+function lookAt(tk) {
+  const a = tk - tLook(), L = K.look;
+  if (tk < tClimb()) return {dir: 0.6, lid: 0.15};
+  if (a < 0) return {dir: lerp(0.6, -1, smoother((tk - tClimb()) / K.climb)), lid: 0.25};
+  const keys = [[0, -1, 0.25], [0.18, -1, 0.25], [0.32, 1, 0.2], [0.52, 1, 0.2], [0.64, 0, 0.1], [0.8, 0, 0.55], [1, 0.3, 0.45]];
+  const f = Math.min(1, a / L);
+  let i = 0; while (i < keys.length - 2 && keys[i + 1][0] <= f) i++;
+  const [f0, d0, l0] = keys[i], [f1, d1, l1] = keys[i + 1];
+  const k = smoother((f - f0) / (f1 - f0));
+  let lid = lerp(l0, l1, k);
+  const blink = Math.max(0, 1 - Math.abs(a - L * 0.45) / 0.09);   // one slow blink
+  lid = Math.max(lid, blink);
+  return {dir: lerp(d0, d1, k), lid};
+}
+
+// --- Tentacles ------------------------------------------------------------------------------------
+// Eight, joined along the base of its head. Each is a chain of segments whose direction runs from
+// a base angle, through a curl that grows towards the tip, plus a travelling wave: a pose per beat
+// (up while it rises; reaching over the thumb while it climbs; fanned and writhing while it looks;
+// raised while it sinks; whipped down at the end), blended smoothly from one to the next.
+const N_T = 8, SEG = 18;
+const deg = Math.PI / 180;
+function tentaclePose(i, tk) {
+  const f = i / (N_T - 1), spread = lerp(-35, 35, f), left = f < 0.5, sgn = i % 2 ? 1 : -1;
+  const up = {a: -90 + spread, curl: sgn * 70, wave: 16},
+    reach = left ? {a: -200 + f * 30, curl: sgn * 25, wave: 8} : {a: 10 + f * 20, curl: sgn * 35, wave: 10},
+    writhe = {a: -90 + spread * 2.3, curl: sgn * 95, wave: 30 * K.menace},
+    raised = {a: -90 + spread * 0.6, curl: sgn * 40, wave: 12 * K.menace},
+    whip = {a: left ? -215 + f * 20 : 25 + f * 20, curl: sgn * 15, wave: 0};
+  const steps = [
+    [tClimb() - 0.2, 0.6, reach],
+    [tLook() - 0.3, 0.7, writhe],
+    [tSink() - 0.2, 0.8, raised],
+    [tWhip(), K.whip, whip],
+  ];
+  let p = up;
+  for (const [at, dur, q] of steps) {
+    const k = dur === K.whip ? Math.pow(Math.min(1, Math.max(0, (tk - at) / dur)), 2.2) : smoother((tk - at) / dur);
+    if (k <= 0) break;
+    p = {a: lerp(p.a, q.a, k), curl: lerp(p.curl, q.curl, k), wave: lerp(p.wave, q.wave, k)};
+  }
+  return p;
+}
+function tentacle(tk, i, bx, by, len, w0) {
+  const p = tentaclePose(i, tk), pts = [[bx, by]];
+  let x = bx, y = by;
+  const step = len / SEG;
+  for (let j = 1; j <= SEG; j++) {
+    const g = j / SEG;
+    const a = (p.a + p.curl * Math.pow(g, 1.6) + p.wave * g * Math.sin(tk * 2 * Math.PI * 0.55 + i * 1.7 - j * 0.42)) * deg;
+    x += Math.cos(a) * step; y += Math.sin(a) * step;
+    pts.push([x, y]);
+  }
+  // A filled taper along the chain.
+  const L = [], R = [];
+  for (let j = 0; j < pts.length; j++) {
+    const [x0, y0] = pts[Math.max(0, j - 1)], [x1, y1] = pts[Math.min(pts.length - 1, j + 1)];
+    const dx = x1 - x0, dy = y1 - y0, n = Math.hypot(dx, dy) || 1;
+    const w = w0 * (1 - 0.88 * j / SEG) / 2;
+    L.push([pts[j][0] - dy / n * w, pts[j][1] + dx / n * w]);
+    R.push([pts[j][0] + dy / n * w, pts[j][1] - dx / n * w]);
+  }
+  const path = new Path2D();
+  path.moveTo(L[0][0], L[0][1]);
+  for (const q of L) path.lineTo(q[0], q[1]);
+  const tip = pts[pts.length - 1];
+  path.arc(tip[0], tip[1], w0 * 0.06, 0, Math.PI);
+  for (let j = R.length - 1; j >= 0; j--) path.lineTo(R[j][0], R[j][1]);
+  path.closePath();
+  return {path, pts, inner: p.curl > 0 ? R : L, w0};
+}
+
+// --- Drawing --------------------------------------------------------------------------------------
+const HEAD = new Path2D("M-11,1 C-12.5,-9 -7.5,-22 1.5,-21.5 C10.5,-21 12.5,-9 11,1 C5,2.4 -5,2.4 -11,1 Z");
+function krakenColours(th) {
+  return {
+    body: mixColour(th.track, "#b23a48", 0.55),
+    back: mixColour(mixColour(th.track, "#b23a48", 0.55), th.bg, 0.3),
+    sucker: mixColour(mixColour(th.track, "#b23a48", 0.55), "#ffffff", 0.55),
+    spot: mixColour(mixColour(th.track, "#b23a48", 0.55), "#000000", 0.25),
+  };
+}
+function mixColour(a, b, k) {
+  const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  const x = h(a), y = h(b);
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join("");
+}
+function drawKraken(c, t, th) {
+  const tk = t - T.sightAt;
+  if (tk < tRise() || tk > tGone() + 0.05) return;
+  const s = K.size, col = krakenColours(th);
+  const b = bodyAt(tk), by = floorAt(b.x, t) + b.depth;
+  const sinkK = tk > tSink() ? smoother((tk - tSink()) / K.sink) : 0;
+  // Tentacles lengthen as it sinks, so they still stand out of the water above it.
+  const grow = 1 + 1.05 * sinkK;
+  const tents = [];
+  for (let i = 0; i < N_T; i++) {
+    const bx = b.x + lerp(-8.5, 8.5, i / (N_T - 1)) * s;
+    const len = (20 + 7 * Math.sin(i * 2.3 + 1) ** 2) * s * grow;
+    tents.push({i, front: i % 2 === 0, t: tentacle(tk, i, bx, by - 0.5, len, (i % 2 === 0 ? 2.9 : 2.4) * s)});
+  }
+  c.lineJoin = "round";
+  // Back tentacles, the head, then the front tentacles over it.
+  for (const q of tents.filter(q => !q.front)) {
+    c.strokeStyle = th.bg; c.lineWidth = 1.1; c.stroke(q.t.path);
+    c.fillStyle = col.back; c.fill(q.t.path);
+  }
+  c.save(); c.translate(b.x, by); c.scale(s, s);
+  c.strokeStyle = th.bg; c.lineWidth = 1.2 / s; c.stroke(HEAD);
+  c.fillStyle = col.body; c.fill(HEAD);
+  c.save(); c.clip(HEAD);
+  c.fillStyle = col.spot;
+  for (const [x, y, r] of [[5, -15, 1.3], [7.5, -10, 0.9], [2, -18.5, 0.8], [-6, -15.5, 0.9], [8, -5, 1.1], [-1, -4, 0.7]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+  c.restore();
+  // One great eye: a yellow iris, a slit pupil that looks about, a lid that narrows and blinks.
+  const look = lookAt(tk), ex = -3.6, ey = -8.5, er = 3.6;
+  c.fillStyle = "#f4c542"; c.beginPath(); c.arc(ex, ey, er, 0, 7); c.fill();
+  c.fillStyle = "#1a1006"; c.beginPath();
+  c.ellipse(ex + look.dir * 1.5, ey + 0.2, 0.75 + 0.35 * (1 - Math.abs(look.dir)), er * 0.78, 0, 0, 7); c.fill();
+  c.fillStyle = "rgba(255,255,255,0.6)"; c.beginPath(); c.arc(ex - 1.2 + look.dir * 0.6, ey - 1.6, 0.55, 0, 7); c.fill();
+  if (look.lid > 0.01) {
+    c.save(); c.beginPath(); c.arc(ex, ey, er + 0.15, 0, 7); c.clip();
+    c.fillStyle = col.spot; c.fillRect(ex - er - 1, ey - er - 1, er * 2 + 2, (er * 2 + 1) * look.lid + 0.6);
+    c.restore();
+  }
+  c.strokeStyle = col.spot; c.lineWidth = 0.6; c.beginPath(); c.arc(ex, ey, er, 0, 7); c.stroke();
+  // A heavy brow over it, angled down: it is not pleased.
+  c.strokeStyle = col.spot; c.lineWidth = 1.1; c.lineCap = "round";
+  c.beginPath(); c.moveTo(ex - er - 0.6, ey - er - 0.2); c.quadraticCurveTo(ex, ey - er - 1.6, ex + er + 1, ey - er + 1.2); c.stroke();
+  c.restore();
+  for (const q of tents.filter(q => q.front)) {
+    c.strokeStyle = th.bg; c.lineWidth = 1.1; c.stroke(q.t.path);
+    c.fillStyle = col.body; c.fill(q.t.path);
+    // Suckers along the inside of the curl.
+    c.fillStyle = col.sucker;
+    for (let j = 3; j < SEG - 3; j += 2) {
+      const [x, y] = q.t.inner[j], w = q.t.w0 * (1 - 0.88 * j / SEG);
+      const [cx, cy] = q.t.pts[j];
+      c.beginPath(); c.arc(lerp(x, cx, 0.35), lerp(y, cy, 0.35), Math.max(0.18, w * 0.17), 0, 7); c.fill();
+    }
+  }
+}
+
+function foamOf(th) { return th === THEMES.dark ? "#eef4ff" : "#9fbbe6"; }
+function frame(cv, t, theme, cssW) {
+  const th = THEMES[theme];
+  const dpr = window.devicePixelRatio || 1;
+  cssW = cssW || cv.clientWidth || 800;
+  const TOP = 34, k = cssW / W, Hh = 44 + TOP;          // headroom above the line for the Kraken
+  if (cv.width !== Math.round(cssW * dpr)) { cv.width = Math.round(cssW * dpr); cv.height = Math.round(Hh * k * dpr); cv.style.width = cssW + "px"; cv.style.height = Hh * k + "px"; }
+  const c = cv.getContext("2d");
+  c.setTransform(dpr * k, 0, 0, dpr * k, 0, (TOP - 4) * dpr * k);
+  c.fillStyle = th.bg; c.fillRect(0, -TOP, W, H + TOP);
+  c.fillStyle = th.inactive; c.beginPath(); c.roundRect(THUMB + 2 + GAP, CY - 2, W - 8 - (THUMB + 2 + GAP), 4, 2); c.fill();
+  c.fillStyle = th.track; c.beginPath(); c.roundRect(THUMB - 2, CY - 12, 4, 24, 2); c.fill();
+  c.fillStyle = th.text; c.font = "6px -apple-system,system-ui,sans-serif";
+  c.fillText("1:24", LEFT, H - 3); c.textAlign = "right"; c.fillText("3:58", W - 8, H - 3); c.textAlign = "left";
+
+  const tr = t - T.sightAt;
+  const xs = []; for (let x = LEFT; x <= SEA_END + 0.001; x += 0.5) xs.push(x);
+  const ys = xs.map(x => surfaceY(x, t));
+  const fs = xs.map(x => fill(x, t));
+  const bottom = i => CY + 2 + DEEPER * fs[i];
+
+  // The Kraken, only above what it stands on: the sea, and beyond it the top of the line.
+  c.save();
+  c.beginPath(); c.moveTo(LEFT - 10, -60); c.lineTo(LEFT - 10, ys[0] + 0.3);
+  for (let i = 0; i < xs.length; i++) c.lineTo(xs[i], ys[i] + 0.3);
+  c.lineTo(SEA_END + 0.5, CY - 2); c.lineTo(W + 10, CY - 2); c.lineTo(W + 10, -60); c.closePath(); c.clip();
+  drawKraken(c, t, th);
+  c.restore();
+
+  // The sea.
+  const sea = new Path2D();
+  const r0 = (bottom(0) - (CY - 2)) / 2, r1 = (bottom(xs.length - 1) - (CY - 2)) / 2;
+  sea.moveTo(LEFT + r0, bottom(0));
+  sea.arc(LEFT + r0, (CY - 2 + bottom(0)) / 2, r0, Math.PI / 2, Math.PI * 1.5);
+  for (let i = 0; i < xs.length; i++) if (xs[i] > LEFT + r0 && xs[i] < SEA_END - r1) sea.lineTo(xs[i], ys[i]);
+  sea.lineTo(SEA_END - r1, CY - 2);
+  sea.arc(SEA_END - r1, (CY - 2 + bottom(xs.length - 1)) / 2, r1, -Math.PI / 2, Math.PI / 2);
+  for (let i = xs.length - 1; i >= 0; i--) if (xs[i] > LEFT + r0 && xs[i] < SEA_END - r1) sea.lineTo(xs[i], bottom(i));
+  sea.closePath();
+  c.fillStyle = th.track; c.fill(sea);
+  c.save(); c.clip(sea);
+  c.strokeStyle = foamOf(th); c.lineWidth = UNDER_W; c.lineCap = "round";
+  for (const u of UNDER) for (let i = 1; i < xs.length; i++) {
+    const f = Math.min(fs[i - 1], fs[i]);
+    if (f < 0.02 || xs[i] < LEFT + 2 || xs[i] > SEA_END - 2) continue;
+    c.globalAlpha = u.o * f; c.beginPath();
+    c.moveTo(xs[i - 1], CY - 2 + u.d + (ys[i - 1] - (CY - 2)) * u.damp);
+    c.lineTo(xs[i], CY - 2 + u.d + (ys[i] - (CY - 2)) * u.damp); c.stroke();
+  }
+  c.globalAlpha = 1; c.restore();
+
+  // Spray.
+  c.fillStyle = th.spray;
+  for (const d of KSPRAY) {
+    const a = tr - d.at; if (a <= 0 || a > 2) continue;
+    const y = CY - 2 - d.vy * a + 0.5 * 55 * a * a;
+    if (y > CY - 2 + 0.5) continue;
+    c.globalAlpha = 0.9; c.beginPath(); c.ellipse(d.x + d.vx * a, y, d.size * 0.75, d.size * (0.9 + Math.abs(d.vy - 55 * a) / 90), 0, 0, 7); c.fill();
+  }
+  c.globalAlpha = 1;
+}
+
+// --- Controls -------------------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+for (const [key, label, min, max, step, unit] of K_KNOBS) {
+  const l = document.createElement("label");
+  l.innerHTML = `<span>${label}<b id="v-${key}"></b></span><input type="range" min="${min}" max="${max}" step="${step}" id="k-${key}">`;
+  $("knobs").appendChild(l);
+  const inp = l.querySelector("input"); inp.value = K[key];
+  inp.addEventListener("input", () => { K[key] = +inp.value; showKnobs(); plan(); });
+}
+function showKnobs() { for (const [key, , , , step, unit] of K_KNOBS) $("v-" + key).textContent = (+K[key]).toFixed(step < 1 ? 2 : 0) + unit; }
+$("reset").onclick = () => { Object.assign(K, K_DEF); for (const [key] of K_KNOBS) $("k-" + key).value = K[key]; showKnobs(); plan(); };
+showKnobs(); plan();
+
+function phaseAt(t) {
+  const tk = t - T.sightAt;
+  if (tk < tRise()) return "Summoned";
+  if (tk < tClimb()) return "Stirring beyond the thumb";
+  if (tk < tLook()) return "Climbing over into the sea";
+  if (tk < tSink()) return "Looking around";
+  if (tk < tWhip()) return "Going under";
+  if (tk < tGone() + 0.6) return "Tentacles whip down";
+  return "Gone";
+}
+let t = 0, playing = true, last = performance.now();
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; };
+$("restart").onclick = () => { t = 0; };
+$("scrub").addEventListener("input", e => { t = +e.target.value; playing = false; $("play").textContent = "Play"; });
+$("theme").value = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const total = TOTAL();
+  $("scrub").max = total.toFixed(2);
+  if (playing) t = (t + dt * +$("rate").value) % total;
+  $("scrub").value = t; $("time").textContent = t.toFixed(2) + " s / " + total.toFixed(1) + " s";
+  $("phase").textContent = phaseAt(t);
+  $("toast").style.opacity = t < 2.6 ? 1 : 0;
+  frame($("big"), t, $("theme").value);
+  frame($("small"), t, $("theme").value, 200);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

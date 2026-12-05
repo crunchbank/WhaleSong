@@ -366,6 +366,7 @@ class PlaybackPanelFragment :
                 when (whaleSightings?.summon()) {
                     WhaleSightings.Summon.QUEUED -> R.string.ws_lng_whale_queued
                     WhaleSightings.Summon.WAITING -> R.string.ws_lng_whale_waiting
+                    WhaleSightings.Summon.KRAKEN -> R.string.ws_lng_kraken
                     else -> null
                 }
             if (message != null) {

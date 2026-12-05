@@ -56,6 +56,12 @@ internal abstract class Routine {
     abstract val duration: Float
     val sea = Sea()
 
+    /**
+     * WhaleSong: whether the routine leaves the sea, past the thumb (the Kraken): the stage then
+     * lets it draw there too, above the top of the line.
+     */
+    open val beyondThumb: Boolean = false
+
     /** Called once a frame before anything else, with the routine's clock. */
     open fun prepare(t: Float) {}
 
