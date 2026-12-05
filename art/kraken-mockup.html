@@ -63,7 +63,7 @@ and has a good look around before it goes.</p>
   <h2>Tune it</h2>
   <p>Drag the sliders and tell me what you'd change; I'll put the values into the app.</p>
   <div class="grid" id="knobs"></div>
-  <div class="bar"><button id="reset">Reset all</button></div>
+  <div class="bar"><button id="reset">Reset all</button><span class="t">Size:</span><button data-size="1.35">1.35 (first)</button><button data-size="2">2.0 (app)</button><button data-size="2.7">2×</button></div>
 </div>
 
 <div class="card">
@@ -308,7 +308,7 @@ const K_DEF = {
   look: 4.5,     // s: looking around
   sink: 3,       // s: going under, tentacles raised
   whip: 0.35,    // s: the tentacles whipping down
-  size: 1.35,    // its size
+  size: 2.0,     // its size
   menace: 1.0,   // how wildly the tentacles writhe
   spray: 1.3,
 };
@@ -319,7 +319,7 @@ const K_KNOBS = [
   ["look", "Looking around", 1.5, 8, 0.1, " s"],
   ["sink", "Sinking", 1, 6, 0.1, " s"],
   ["whip", "Tentacles whipping down", 0.15, 1, 0.05, " s"],
-  ["size", "Size", 0.6, 1.5, 0.05, "×"],
+  ["size", "Size (2.0; first built at 1.35, 2.7 is 2×)", 0.6, 2.8, 0.05, ""],
   ["menace", "Writhing", 0, 2, 0.05, "×"],
   ["spray", "Spray", 0, 2, 0.05, "×"],
 ];
@@ -328,7 +328,12 @@ const tRise = () => START, tClimb = () => START + K.rise, tLook = () => tClimb()
 const tSink = () => tLook() + K.look, tWhip = () => tSink() + K.sink, tGone = () => tWhip() + K.whip;
 let DURATION = 14;
 const WATER = CY - 2;
-const HOME_X = 176, SEA_X = 104;                     // where it comes up, where it settles
+// Where it comes up and where it settles, both scaling with its size from the 1.35 it was designed
+// at: further past the thumb (but short of the line's end) and further from the thumb (but clear of
+// the line's start), so a bigger Kraken has room to rise and its tentacles stay over the water.
+const grown = () => K.size / 1.35;
+const homeX = () => Math.max(THUMB + 6, Math.min(THUMB + 26 * grown(), W - 8 - 16 * grown()));
+const seaX = () => Math.max(64, SEA_END - 38 * grown());
 
 // --- Water: ripples and spray, fixed when it is summoned -----------------------------------------
 let KEVENTS = [], KSPRAY = [];
@@ -349,14 +354,14 @@ function plan() {
   for (const [dt, x] of [[0.45, 128], [0.7, 118], [0.95, 134]]) { ev(c + dt, x, 1.3 * s, 3); burst(c + dt, x, 6, 14, 2, -1); }
   ev(c + K.climb * 0.7, 126, 2.4 * s, 6); burst(c + K.climb * 0.7, 130, 10, 16, 6, -1);
   // Settling in: a slow swell.
-  ev(tLook() + 0.1, SEA_X, 1.6 * s, 8);
-  ev(tSink() + 0.3, SEA_X, 1.4 * s, 9);
+  ev(tLook() + 0.1, seaX(), 1.6 * s, 8);
+  ev(tSink() + 0.3, seaX(), 1.4 * s, 9);
   // The whip: every tentacle into the water at once, a wall of spray, the biggest ripples.
   const w = tGone();
-  ev(w, SEA_X, 5 * s, 10);
-  for (const dx of [-26, -16, 16, 26]) ev(w + 0.05, SEA_X + dx * s, 2 * s, 4);
-  for (const dx of [-28, -20, -12, 12, 20, 28]) burst(w - 0.03, SEA_X + dx * s, 9, 26, 4, Math.sign(dx));
-  burst(w, SEA_X, 16, 34, 8, 0);
+  ev(w, seaX(), 5 * s, 10);
+  for (const dx of [-26, -16, 16, 26]) ev(w + 0.05, seaX() + dx * s, 2 * s, 4);
+  for (const dx of [-28, -20, -12, 12, 20, 28]) burst(w - 0.03, seaX() + dx * s, 9, 26, 4, Math.sign(dx));
+  burst(w, seaX(), 16, 34, 8, 0);
 }
 function podRipples(x, t) {
   const g = 220 * P.speed * P.speed, nu = 0.5 / P.reach;
@@ -383,17 +388,17 @@ const bump = v => v <= 0 || v >= 1 ? 0 : v < 0.5 ? smoother(2 * v) : smoother(2 
 // The base of its head (where the tentacles join): x, and depth below whatever it stands on.
 function bodyAt(tk) {
   const s = K.size;
-  let x = HOME_X, depth;
+  let x = homeX(), depth;
   const rise = smoother((tk - tRise() - 0.5) / (K.rise - 0.5));
   depth = lerp(36, 3, rise) * s;
   if (tk > tClimb()) {
     const u = smoother((tk - tClimb()) / K.climb);
-    x = lerp(HOME_X, SEA_X, u);
+    x = lerp(homeX(), seaX(), u);
     depth = 3 * s - 8 * s * bump((tk - tClimb()) / K.climb);   // up and over the thumb
   }
   if (tk > tLook()) {
     const a = tk - tLook();
-    x = SEA_X + 2 * Math.sin(a * 1.3) * smoother(a / 0.6);
+    x = seaX() + 2 * Math.sin(a * 1.3) * smoother(a / 0.6);
     depth = 3 * s + 0.8 * Math.sin(a * 2.4) * smoother(a / 0.6);
   }
   if (tk > tSink()) depth += 34 * s * Math.pow(smoother((tk - tSink()) / K.sink), 1.15);
@@ -423,7 +428,7 @@ function lookAt(tk) {
 // a base angle, through a curl that grows towards the tip, plus a travelling wave: a pose per beat
 // (up while it rises; reaching over the thumb while it climbs; fanned and writhing while it looks;
 // raised while it sinks; whipped down at the end), blended smoothly from one to the next.
-const N_T = 8, SEG = 18;
+const N_T = 8, SEG = 18, ROOT = 4;
 const deg = Math.PI / 180;
 function tentaclePose(i, tk) {
   const f = i / (N_T - 1), spread = lerp(-35, 35, f), left = f < 0.5, sgn = i % 2 ? 1 : -1;
@@ -472,7 +477,12 @@ function tentacle(tk, i, bx, by, len, w0) {
   path.arc(tip[0], tip[1], w0 * 0.06, 0, Math.PI);
   for (let j = R.length - 1; j >= 0; j--) path.lineTo(R[j][0], R[j][1]);
   path.closePath();
-  return {path, pts, inner: p.curl > 0 ? R : L, w0};
+  // Its two sides from a few segments out to the tip: the outline, open at the root.
+  const outer = new Path2D();
+  outer.moveTo(L[ROOT][0], L[ROOT][1]);
+  for (let j = ROOT + 1; j < L.length; j++) outer.lineTo(L[j][0], L[j][1]);
+  for (let j = R.length - 1; j >= ROOT; j--) outer.lineTo(R[j][0], R[j][1]);
+  return {path, outer, pts, inner: p.curl > 0 ? R : L, w0};
 }
 
 // --- Drawing --------------------------------------------------------------------------------------
@@ -505,13 +515,21 @@ function drawKraken(c, t, th) {
     tents.push({i, front: i % 2 === 0, t: tentacle(tk, i, bx, by - 0.5, len, (i % 2 === 0 ? 2.9 : 2.4) * s)});
   }
   c.lineJoin = "round";
-  // Back tentacles, the head, then the front tentacles over it.
+  // The knock-out outline goes round the whole animal first, so none falls between the head and
+  // the tentacles' roots: they grow out of it seamlessly, in its own colour.
+  c.strokeStyle = th.bg; c.lineWidth = 1.1;
+  for (const q of tents) c.stroke(q.t.path);
+  c.save(); c.translate(b.x, by); c.scale(s, s);
+  c.lineWidth = 1.2 / s; c.stroke(HEAD);
+  c.restore();
+  // Back tentacles (darkening away from the root), the head, then the front tentacles over it.
   for (const q of tents.filter(q => !q.front)) {
-    c.strokeStyle = th.bg; c.lineWidth = 1.1; c.stroke(q.t.path);
-    c.fillStyle = col.back; c.fill(q.t.path);
+    const [x0, y0] = q.t.pts[0], [x1, y1] = q.t.pts[ROOT + 2];
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, col.body); g.addColorStop(1, col.back);
+    c.fillStyle = g; c.fill(q.t.path);
   }
   c.save(); c.translate(b.x, by); c.scale(s, s);
-  c.strokeStyle = th.bg; c.lineWidth = 1.2 / s; c.stroke(HEAD);
   c.fillStyle = col.body; c.fill(HEAD);
   c.save(); c.clip(HEAD);
   c.fillStyle = col.spot;
@@ -534,7 +552,8 @@ function drawKraken(c, t, th) {
   c.beginPath(); c.moveTo(ex - er - 0.6, ey - er - 0.2); c.quadraticCurveTo(ex, ey - er - 1.6, ex + er + 1, ey - er + 1.2); c.stroke();
   c.restore();
   for (const q of tents.filter(q => q.front)) {
-    c.strokeStyle = th.bg; c.lineWidth = 1.1; c.stroke(q.t.path);
+    // Outlined where they cross the head and each other, but not at the root.
+    c.strokeStyle = th.bg; c.lineWidth = 1.1; c.stroke(q.t.outer);
     c.fillStyle = col.body; c.fill(q.t.path);
     // Suckers along the inside of the curl.
     c.fillStyle = col.sucker;
@@ -551,7 +570,7 @@ function frame(cv, t, theme, cssW) {
   const th = THEMES[theme];
   const dpr = window.devicePixelRatio || 1;
   cssW = cssW || cv.clientWidth || 800;
-  const TOP = 34, k = cssW / W, Hh = 44 + TOP;          // headroom above the line for the Kraken
+  const TOP = 100, k = cssW / W, Hh = 44 + TOP;         // headroom above the line: the song text and the Kraken
   if (cv.width !== Math.round(cssW * dpr)) { cv.width = Math.round(cssW * dpr); cv.height = Math.round(Hh * k * dpr); cv.style.width = cssW + "px"; cv.style.height = Hh * k + "px"; }
   const c = cv.getContext("2d");
   c.setTransform(dpr * k, 0, 0, dpr * k, 0, (TOP - 4) * dpr * k);
@@ -560,6 +579,12 @@ function frame(cv, t, theme, cssW) {
   c.fillStyle = th.track; c.beginPath(); c.roundRect(THUMB - 2, CY - 12, 4, 24, 2); c.fill();
   c.fillStyle = th.text; c.font = "6px -apple-system,system-ui,sans-serif";
   c.fillText("1:24", LEFT, H - 3); c.textAlign = "right"; c.fillText("3:58", W - 8, H - 3); c.textAlign = "left";
+  // The song's title, artist and album above the line, where they sit on a Pixel 9 Pro (dp above
+  // the line's top), so it's clear what a bigger Kraken covers.
+  c.fillStyle = th.text;
+  c.font = "600 21px -apple-system,system-ui,sans-serif"; c.fillText("Child Of Wonder", LEFT, CY - 2 - 75);
+  c.font = "15px -apple-system,system-ui,sans-serif";
+  c.fillText("Choral Evolution", LEFT, CY - 2 - 52); c.fillText("Christmas Practice", LEFT, CY - 2 - 29);
 
   const tr = t - T.sightAt;
   const xs = []; for (let x = LEFT; x <= SEA_END + 0.001; x += 0.5) xs.push(x);
@@ -620,6 +645,9 @@ for (const [key, label, min, max, step, unit] of K_KNOBS) {
 function showKnobs() { for (const [key, , , , step, unit] of K_KNOBS) $("v-" + key).textContent = (+K[key]).toFixed(step < 1 ? 2 : 0) + unit; }
 $("reset").onclick = () => { Object.assign(K, K_DEF); for (const [key] of K_KNOBS) $("k-" + key).value = K[key]; showKnobs(); plan(); };
 showKnobs(); plan();
+for (const b of document.querySelectorAll("[data-size]")) b.onclick = () => {
+  K.size = +b.dataset.size; $("k-size").value = K.size; showKnobs(); plan();
+};
 
 function phaseAt(t) {
   const tk = t - T.sightAt;

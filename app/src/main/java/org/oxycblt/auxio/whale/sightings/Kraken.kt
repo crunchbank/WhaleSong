@@ -413,7 +413,7 @@ internal class KrakenRoutine(private val home: Float) : Routine() {
         const val LOOK = 4.5f
         const val SINK = 3f
         const val WHIP = 0.35f
-        const val SIZE = 1.35f
+        const val SIZE = 2f
         const val MENACE = 1f
         const val SPRAY = 1.3f
         /** Its clock when the first tip shows, and when each beat starts. */
@@ -423,16 +423,17 @@ internal class KrakenRoutine(private val home: Float) : Routine() {
         const val T_SINK = T_LOOK + LOOK
         const val T_WHIP = T_SINK + SINK
         const val T_GONE = T_WHIP + WHIP
-        /** Where it settles in the sea. */
-        const val SEA_X = 104f
+        /** How much bigger it is than the 1.35 it was first designed at; its placing scales with it. */
+        private const val GROWN = SIZE / 1.35f
+        /** Where it settles in the sea: far enough from the thumb that its tentacles stay over water. */
+        val SEA_X = max(64f, SEA_END - 38f * GROWN)
         /**
-         * Where it comes up, as far past the thumb as the mockup has it; and how far short of the
-         * line's end it must stay.
+         * Where it comes up: this far past the thumb, room for its head; but at least this far short
+         * of the line's end, and never nearer the thumb than [HOME_MIN_PAST_THUMB].
          */
-        const val HOME_PAST_THUMB = 26f
-        const val HOME_FROM_END = 16f
-        /** The mockup's gap from the sea's end to the thumb's centre. */
-        const val THUMB_PAST_SEA = 8f
+        const val HOME_PAST_THUMB = 26f * GROWN
+        const val HOME_FROM_END = 16f * GROWN
+        const val HOME_MIN_PAST_THUMB = 6f
         const val G_DROP = 55f
         const val N_T = 8
         const val SEG = 18

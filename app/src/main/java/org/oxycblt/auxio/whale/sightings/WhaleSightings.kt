@@ -250,7 +250,7 @@ class WhaleSightings(
             val lineEnd = thumb + slider.trackWidth * (1f - fraction()) / unit
             val home =
                 min(thumb + KrakenRoutine.HOME_PAST_THUMB, lineEnd - KrakenRoutine.HOME_FROM_END)
-                    .coerceAtLeast(thumb + 4f)
+                    .coerceAtLeast(thumb + KrakenRoutine.HOME_MIN_PAST_THUMB)
             routine = KrakenRoutine(home)
             mirrored = false
         } else {
