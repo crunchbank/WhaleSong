@@ -21,8 +21,10 @@ package org.oxycblt.auxio.whale.sightings
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -155,6 +157,8 @@ internal class KrakenRoutine(private val home: Float) : Routine() {
 
     private class Tentacle {
         val path = Path()
+        /** Its two sides from [ROOT] segments out to the tip: the outline, open at the root. */
+        val outer = Path()
         val px = FloatArray(SEG + 1)
         val py = FloatArray(SEG + 1)
         val ix = FloatArray(SEG + 1)
@@ -264,6 +268,11 @@ internal class KrakenRoutine(private val home: Float) : Routine() {
         for (j in 1..SEG) p.lineTo(lx[j], ly[j])
         for (j in SEG downTo 0) p.lineTo(rx[j], ry[j])
         p.close()
+        val o = q.outer
+        o.rewind()
+        o.moveTo(lx[ROOT], ly[ROOT])
+        for (j in ROOT + 1..SEG) o.lineTo(lx[j], ly[j])
+        for (j in SEG downTo ROOT) o.lineTo(rx[j], ry[j])
     }
 
     // --- Drawing -----------------------------------------------------------------------------
@@ -303,16 +312,28 @@ internal class KrakenRoutine(private val home: Float) : Routine() {
             val len = (20f + 7f * sw * sw) * s * grow
             build(tentacles[i], t, i, bx, by - 0.5f, len, (if (i % 2 == 0) 2.9f else 2.4f) * s)
         }
-        // Back tentacles, the head, then the front tentacles over it.
-        for (i in 1 until N_T step 2) {
-            val q = tentacles[i]
-            c.drawPath(q.path, ink.stroke(paint, ink.bg, 1.1f))
-            c.drawPath(q.path, ink.fill(paint, back))
-        }
+        // The knock-out outline goes round the whole animal first, so none falls between the head
+        // and the tentacles' roots; they grow out of it seamlessly, in its own colour.
+        ink.stroke(paint, ink.bg, 1.1f)
+        for (q in tentacles) c.drawPath(q.path, paint)
         c.save()
         c.translate(bodyX, by)
         c.scale(s, s)
         c.drawPath(HEAD, ink.stroke(paint, ink.bg, 1.2f / s))
+        c.restore()
+        // Back tentacles, the head, then the front tentacles over it. The back ones darken away
+        // from the root.
+        for (i in 1 until N_T step 2) {
+            val q = tentacles[i]
+            ink.fill(paint, back)
+            paint.shader =
+                LinearGradient(q.px[0], q.py[0], q.px[ROOT + 2], q.py[ROOT + 2], body, back, Shader.TileMode.CLAMP)
+            c.drawPath(q.path, paint)
+            paint.shader = null
+        }
+        c.save()
+        c.translate(bodyX, by)
+        c.scale(s, s)
         c.drawPath(HEAD, ink.fill(paint, body))
         c.save()
         c.clipPath(HEAD)
@@ -351,7 +372,8 @@ internal class KrakenRoutine(private val home: Float) : Routine() {
         c.restore()
         for (i in 0 until N_T step 2) {
             val q = tentacles[i]
-            c.drawPath(q.path, ink.stroke(paint, ink.bg, 1.1f))
+            // Outlined where they cross the head and each other, but not at the root.
+            c.drawPath(q.outer, ink.stroke(paint, ink.bg, 1.1f))
             c.drawPath(q.path, ink.fill(paint, body))
             // Suckers along the inside of the curl.
             ink.fill(paint, sucker)
@@ -386,7 +408,7 @@ internal class KrakenRoutine(private val home: Float) : Routine() {
 
     companion object {
         // As tuned in the mockup.
-        const val RISE = 4f
+        const val RISE = 2.5f
         const val CLIMB = 3.5f
         const val LOOK = 4.5f
         const val SINK = 3f
@@ -414,6 +436,8 @@ internal class KrakenRoutine(private val home: Float) : Routine() {
         const val G_DROP = 55f
         const val N_T = 8
         const val SEG = 18
+        /** Segments from the root before a tentacle has an outline of its own. */
+        const val ROOT = 4
         const val EYE_X = -3.6f
         const val EYE_Y = -8.5f
         const val EYE_R = 3.6f
