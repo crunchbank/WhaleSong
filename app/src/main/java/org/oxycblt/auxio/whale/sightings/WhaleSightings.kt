@@ -101,6 +101,8 @@ class WhaleSightings(
         WAITING,
         /** WhaleSong: pressed too often too quickly. The Kraken comes instead. */
         KRAKEN,
+        /** WhaleSong: the Kraken is coming or showing; the button does nothing until it has gone. */
+        IGNORED,
     }
 
     /** Where on the bar this sighting is drawn: its sea's offset along the line, and its scale. */
@@ -168,6 +170,7 @@ class WhaleSightings(
     fun summon(): Summon {
         // WhaleSong: too many presses too quickly summon the Kraken. Whatever is showing slips
         // away, the whales still queued are forgotten, and it comes next.
+        if (krakenDue || routine is KrakenRoutine) return Summon.IGNORED
         val now = SystemClock.elapsedRealtime()
         presses.addLast(now)
         while (presses.size > KRAKEN_PRESSES) presses.removeFirst()
@@ -185,7 +188,6 @@ class WhaleSightings(
             }
             return Summon.KRAKEN
         }
-        if (krakenDue) return Summon.QUEUED // it is already coming; no whale gets in ahead of it
         if (routine != null) {
             pending++
             return Summon.QUEUED

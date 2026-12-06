@@ -171,7 +171,9 @@ function bodyAt(t) {
   const cx = f.X0 + f.vx * flown + f.vx * (1 - Math.exp(-after * 1.8)) / 1.8;
   // Pitch: steeply nose up as it charges out, then over forwards the way it is going.
   const over = smoother((t - (f.cross - 0.1)) / (f.land - f.cross + 0.25));
-  const angle = lerp(-66, 14, over) + 6 * smoother((t - f.land) / 0.8);
+  // Level and out of sight until the run-up, so the nose only breaks the water just before the burst.
+  const up = lerp(-12, -66, smoother((t - f.start) / (f.cross - f.start)));
+  const angle = lerp(up, 14, over) + 6 * smoother((t - f.land) / 0.8);
   // Swimming hard on the run-up: strong, quick tail beats, then one big kick as it leaves the
   // water; straight at the top; the tail swings up behind it as it comes down.
   const beats = 12 * Math.sin((t - f.start) * 2 * Math.PI / 0.42) * smoother((t - f.start) / 0.3) * (1 - smoother((t - f.cross + 0.25) / 0.3));

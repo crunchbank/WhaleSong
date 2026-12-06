@@ -673,7 +673,10 @@ internal class BreachRoutine : Routine() {
         val after = max(0f, t - land)
         s.cx = x0 + vx * flown + vx * (1f - exp(-after * 1.8f)) / 1.8f
         val over = smoother((t - (cross - 0.1f)) / (land - cross + 0.25f))
-        s.angle = lerp(-66f, 14f, over) + 6f * smoother((t - land) / 0.8f)
+        // WhaleSong: it lies nearly level, out of sight, until the run-up, and only pitches steeply
+        // nose up as it charges, so the nose breaks the water just before the burst, not at once.
+        val up = lerp(RUN_PITCH, -66f, smoother((t - start) / (cross - start)))
+        s.angle = lerp(up, 14f, over) + 6f * smoother((t - land) / 0.8f)
         // Hard, quick tail beats on the run-up, one big kick out of the water, a curl coming down.
         val beats = 12f * Sea.cycle(t - start, 0.42f) * smoother((t - start) / 0.3f) *
             (1f - smoother((t - cross + 0.25f) / 0.3f))
@@ -931,6 +934,8 @@ internal class BreachRoutine : Routine() {
 
     private companion object {
         const val G_DROP = 55f
+        /** WhaleSong: its pitch before the run-up, shallow enough to keep the nose under. */
+        const val RUN_PITCH = -12f
         const val BEND_AT = -15f
         const val PED_X = -25f
         const val FLUKE_K = 0.36f
