@@ -1,0 +1,2 @@
+• The whale sighting button now waits quietly while certain other creatures are about.
+• A breaching humpback no longer shows its nose before it starts its run.
